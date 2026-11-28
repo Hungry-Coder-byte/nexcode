@@ -6,7 +6,7 @@ See [PLAN.md](./PLAN.md) for the full specification.
 
 - [x] Phase 1 — Monorepo foundation
 - [x] Phase 2 — Provider layer (packages/providers)
-- [ ] Phase 3 — Agent engine (packages/core)
+- [x] Phase 3 — Agent engine (packages/core)
 - [ ] Phase 4 — CLI (apps/cli)
 - [ ] Phase 5 — Desktop app (apps/desktop)
 - [ ] Phase 6 — Website (apps/web)
@@ -16,7 +16,7 @@ See [PLAN.md](./PLAN.md) for the full specification.
 ## Phase 1 — Monorepo foundation ✅
 
 Plan: pnpm workspace (`packages/*`, `apps/*`) + Turborepo; shared strict `tsconfig.base.json`
-(NodeNext, `noUncheckedIndexedAccess`, custom `source` export condition); ESLint 9 flat config with
+(NodeNext, `noUncheckedIndexedAccess`, custom `nexcode-source` export condition); ESLint 9 flat config with
 `typescript-eslint` strictTypeChecked + Prettier; Vitest 4 per package; `packages/shared` zod 4
 schemas; CI matrix on ubuntu/macos/windows.
 
@@ -36,6 +36,7 @@ protocol for Ollama models without native tools; 7 coming-soon providers throwin
 `ProviderNotAvailableError`.
 
 Verification (2026-11-28):
+
 - `pnpm test` — providers: 31 unit tests passed (network stubbed at `fetch`), shared: 8 passed.
 - `pnpm test:live` — Ollama native tools (`mistral:7b`): validate/list, stream text, real tool
   round trip ✓. Ollama text tool protocol (`codellama:7b`, no native tools): all 3 ✓.
@@ -49,9 +50,36 @@ is used (documented in `openai.ts`). Ollama token counts are estimates (no token
 Anthropic requests omit `thinking`/`temperature` (current models think adaptively and reject sampling
 params); thinking blocks are preserved as `reasoning` parts and echoed back.
 
+## Phase 3 — Agent engine ✅
+
+Plan: `Agent` class streaming typed `AgentEvent`s through an async channel; tools as zod-typed
+objects with a permission `kind`; `PermissionPolicy` (modes + allow/deny rules + dangerous-command
+detector, compound shell commands must match per segment); workspace confinement with realpath
+(symlink-escape safe); JSONL `SessionStore` with index + `CheckpointManager` (content-addressed
+blobs) for undo; context builder (OS, shell, cwd, git status, date, NEXCODE.md), token budget and
+automatic compaction; MCP client (stdio + streamable HTTP) whose tools go through the same
+permission path; global + project settings merged and validated with zod; keychain `SecretStore`
+via `@napi-rs/keyring`; `createAgentSession()` wires everything for the CLI and desktop app.
+
+Verification (2026-11-28):
+
+- `pnpm test` — core: 50 tests passed (tools on temp dirs incl. traversal/symlink escape, ripgrep
+  glob/grep honoring .gitignore, shell timeout/abort/background/kill, web_fetch against a local HTTP
+  server; permission matrix; settings merge/validation; sessions + checkpoint restore; agent loop:
+  multi-step tool use, parallel calls, permission deny, auto-edit, invalid args, max turns,
+  cancellation mid-stream and mid-tool, provider errors, persistence + undo with real file restore,
+  compaction; MCP via a real stdio MCP server fixture).
+- `pnpm test:live` — Ollama (`mistral-small3.1`, auto-picked as largest tool-capable model):
+  agent created `hello.txt` = "hi" on disk and read it back ✓. OpenAI-compatible adapter via
+  Ollama `/v1` (`mistral-small3.1`): same e2e ✓. Cloud providers skipped (no keys).
+
+Known limits: small local models (e.g. `mistral:7b`) often describe tool calls instead of making
+them — the engine works, model capability is the limit. Undo rewinds the chosen turn _and all later
+turns_ (consistent history). Checkpoint blobs are removed when the session is deleted.
+
 ## Current phase
 
-Phase 3 — Agent engine
+Phase 4 — CLI
 
 ## Blockers
 

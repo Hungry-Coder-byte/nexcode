@@ -7,7 +7,7 @@
   "type": "module",
   "exports": {
     ".": {
-      "source": "./src/index.ts",
+      "nexcode-source": "./src/index.ts",
       "types": "./src/index.ts",
       "default": "./dist/index.js"
     }
@@ -21,5 +21,20 @@
     "lint": "eslint src",
     "test": "vitest run",
     "test:live": "vitest run --config vitest.live.config.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@napi-rs/keyring": "^2.1.2",
+    "@nexcode/providers": "workspace:*",
+    "@nexcode/shared": "workspace:*",
+    "@vscode/ripgrep": "^1.18.0",
+    "diff": "^9.0.0",
+    "picomatch": "^4.0.7",
+    "turndown": "^7.2.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/picomatch": "^4.0.3",
+    "@types/turndown": "^5.0.6"
   }
 }

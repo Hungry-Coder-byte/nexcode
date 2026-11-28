@@ -17,6 +17,6 @@
     "resolveJsonModule": true,
     "declaration": true,
     "sourceMap": true,
-    "customConditions": ["source"]
+    "customConditions": ["nexcode-source"]
   }
 }

@@ -38,7 +38,7 @@ flowchart TD
 
 ## Build conventions
 
-- Every package exports `src/index.ts` under the custom `source` export condition (used by
+- Every package exports `src/index.ts` under the custom `nexcode-source` export condition (used by
   TypeScript via `customConditions`, by Vitest, and by dev tooling) and `dist/index.js` as the
   default runtime entry built with tsup.
 - `turbo run typecheck|lint|test|build` fans out across the workspace; `test:live` runs the live
@@ -74,3 +74,35 @@ sequenceDiagram
 - Ollama: capabilities from `/api/show`; native tool calling when the model reports `tools`, otherwise
   the text `<tool_call>{json}</tool_call>` protocol (`text-tools.ts`) with a streaming parser.
 - Coming-soon providers are registered for display only; every method throws.
+
+## Agent engine (`packages/core`)
+
+```mermaid
+flowchart LR
+  U[user input] --> L{Agent.run loop}
+  L -->|ChatRequest| P[LLMProvider.stream]
+  P -->|text / tool calls / usage| L
+  L -->|tool calls| V[zod validate]
+  V --> PP[PermissionPolicy.check]
+  PP -->|deny| R[tool_result error]
+  PP -->|ask| A[requestPermission → UI]
+  PP -->|allow| X[execute: edits sequential, others parallel]
+  A -->|allow once/always| X
+  X -->|beforeFileChange| C[CheckpointManager snapshot]
+  X --> R2[tool results]
+  R2 --> L
+  L -->|messages| S[(SessionStore JSONL)]
+  L -->|near context limit| K[compaction summary]
+```
+
+- **Events**: `turn_start`, `request_start`, `text_delta`, `reasoning_delta`, `tool_call_start/delta`,
+  `tool_call`, `permission_request`, `permission_decision`, `tool_output` (live shell output),
+  `tool_result` (with UI `display`: diff / todos / shell), `todos`, `usage`, `message`, `compaction`,
+  `error`, `done`.
+- **Tools**: read_file, write_file, edit_file, list_dir, glob, grep (ripgrep), shell, shell_output,
+  shell_kill, web_fetch, todo_write, plus `mcp__<server>__<tool>` from MCP servers.
+- **Permission order**: deny rule → read/meta allowed → dangerous command asks (even in full-auto) →
+  allow rule (every shell segment must match) → mode (`full-auto` all, `auto-edit` edits) → ask.
+- **Storage**: `<dataDir>/sessions/index.json`, `<id>.jsonl`, `<id>.checkpoints/{turn}.json` and
+  `blobs/<sha256>`. API keys only in the OS keychain (service `nexcode`, account `<provider>-api-key`).
+- **Settings**: `~/.nexcode/settings.json` merged with `<project>/.nexcode/settings.json`.

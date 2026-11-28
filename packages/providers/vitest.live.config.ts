@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  resolve: { conditions: ['source'] },
-  ssr: { resolve: { conditions: ['source'] } },
+  resolve: { conditions: ['nexcode-source'] },
+  ssr: { resolve: { conditions: ['nexcode-source'] } },
   test: {
     include: ['src/**/*.live.test.ts'],
     environment: 'node',
