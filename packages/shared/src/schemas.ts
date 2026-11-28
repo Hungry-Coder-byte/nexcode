@@ -73,6 +73,11 @@ export const ToolCallSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   input: z.record(z.string(), z.unknown()),
+  /**
+   * Opaque provider-specific data that must be echoed back on the next request
+   * (e.g. Gemini thought signatures). Never shown to the user.
+   */
+  providerMetadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type ToolCall = z.infer<typeof ToolCallSchema>;
 
@@ -95,11 +100,26 @@ export const ToolResultPartSchema = ToolResultSchema.extend({
 });
 export type ToolResultPart = z.infer<typeof ToolResultPartSchema>;
 
+/**
+ * Model reasoning ("thinking") returned by a provider. Kept so it can be echoed back
+ * unchanged to the same provider on later turns (required by e.g. Anthropic tool use).
+ */
+export const ReasoningPartSchema = z.object({
+  type: z.literal('reasoning'),
+  /** Human-readable reasoning text (may be empty when the provider omits it). */
+  text: z.string(),
+  /** Provider that produced the reasoning; other providers ignore this part. */
+  providerId: z.string(),
+  providerMetadata: z.record(z.string(), z.unknown()).optional(),
+});
+export type ReasoningPart = z.infer<typeof ReasoningPartSchema>;
+
 export const ContentPartSchema = z.discriminatedUnion('type', [
   TextPartSchema,
   ImagePartSchema,
   ToolCallPartSchema,
   ToolResultPartSchema,
+  ReasoningPartSchema,
 ]);
 export type ContentPart = z.infer<typeof ContentPartSchema>;
 

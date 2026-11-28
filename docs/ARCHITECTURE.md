@@ -43,3 +43,34 @@ flowchart TD
   default runtime entry built with tsup.
 - `turbo run typecheck|lint|test|build` fans out across the workspace; `test:live` runs the live
   provider integration suites (`*.live.test.ts`) which skip cleanly when no key / Ollama is present.
+
+## Provider layer (`packages/providers`)
+
+```mermaid
+sequenceDiagram
+  participant Core as core agent loop
+  participant P as LLMProvider.stream()
+  participant R as retryingStream
+  participant API as Provider API
+  Core->>P: ChatRequest (config, model, system, messages, tools)
+  P->>R: start()
+  R->>API: HTTP / SDK streaming call
+  API-->>R: 429 / 5xx before any output
+  R->>R: backoff (Retry-After or exp. jitter)
+  R->>API: retry
+  API-->>P: SSE / NDJSON chunks
+  P-->>Core: text_delta · reasoning · tool_call_start/delta/end · usage · done | error
+```
+
+- Every adapter converts the shared `Message[]` into the vendor format and normalizes the stream
+  back into `StreamEvent`s and `Usage` (input tokens exclude cached tokens; cached reads reported
+  separately).
+- Errors are normalized into `ProviderError` subclasses (`InvalidApiKeyError`, `ModelNotFoundError`,
+  `ContextTooLongError`, `RateLimitedError`, `OfflineError`, `ProviderNotAvailableError`,
+  `AbortedError`). `stream()` never throws; the last event is `error` on failure.
+- Anthropic: prompt caching breakpoints on the system prompt and the last tool; `eager_input_streaming`
+  on tools; thinking blocks preserved as `reasoning` parts and echoed back unchanged.
+- Gemini: `thoughtSignature` is kept in `ToolCall.providerMetadata` and echoed back.
+- Ollama: capabilities from `/api/show`; native tool calling when the model reports `tools`, otherwise
+  the text `<tool_call>{json}</tool_call>` protocol (`text-tools.ts`) with a streaming parser.
+- Coming-soon providers are registered for display only; every method throws.

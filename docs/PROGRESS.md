@@ -5,7 +5,7 @@ See [PLAN.md](./PLAN.md) for the full specification.
 ## Checklist
 
 - [x] Phase 1 — Monorepo foundation
-- [ ] Phase 2 — Provider layer (packages/providers)
+- [x] Phase 2 — Provider layer (packages/providers)
 - [ ] Phase 3 — Agent engine (packages/core)
 - [ ] Phase 4 — CLI (apps/cli)
 - [ ] Phase 5 — Desktop app (apps/desktop)
@@ -26,13 +26,38 @@ Verification (2026-11-28): `pnpm install` ✓ · `pnpm typecheck` 5/5 tasks ✓ 
 Known limits: ESLint pinned to v9 (typescript-eslint support), TypeScript pinned to 5.9 per plan
 (7.x exists), tsup pinned to v8 (v9 needs Node ≥ 22.18).
 
+## Phase 2 — Provider layer ✅
+
+Plan: one `LLMProvider` interface (`listModels`, `validate`, `stream`, `countTokens`) with
+normalized `StreamEvent`s; adapters on official SDKs (Anthropic `@anthropic-ai/sdk`, OpenAI `openai`,
+Gemini `@google/genai`) and raw HTTP for Ollama; shared typed errors + retry (exponential backoff with
+jitter, honors Retry-After, retries only before first emitted event); text-based `<tool_call>`
+protocol for Ollama models without native tools; 7 coming-soon providers throwing
+`ProviderNotAvailableError`.
+
+Verification (2026-11-28):
+- `pnpm test` — providers: 31 unit tests passed (network stubbed at `fetch`), shared: 8 passed.
+- `pnpm test:live` — Ollama native tools (`mistral:7b`): validate/list, stream text, real tool
+  round trip ✓. Ollama text tool protocol (`codellama:7b`, no native tools): all 3 ✓.
+  OpenAI-compatible adapter against Ollama's `/v1` endpoint
+  (`OPENAI_COMPAT_BASE_URL=http://localhost:11434/v1 OPENAI_COMPAT_MODEL=mistral:7b`): all 3 ✓ —
+  this exercises the same code path as the OpenAI adapter.
+- Anthropic / OpenAI / Gemini live suites skipped (no API keys) — see Blockers.
+
+Known limits: OpenAI's models endpoint has no context-window data, so a curated prefix table
+is used (documented in `openai.ts`). Ollama token counts are estimates (no tokenizer endpoint).
+Anthropic requests omit `thinking`/`temperature` (current models think adaptively and reject sampling
+params); thinking blocks are preserved as `reasoning` parts and echoed back.
+
 ## Current phase
 
-Phase 2 — Provider layer
+Phase 3 — Agent engine
 
 ## Blockers
 
-_None yet._
+- **Provider API keys missing** — `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` are not
+  set in this environment, so those live suites (`pnpm test:live`) are skipped. To verify, export the
+  key(s) and run `pnpm test:live`. Everything else is built and unit-tested.
 
 ## Notes
 

@@ -38,10 +38,21 @@ export default tseslint.config(
         { allowNumber: true, allowBoolean: true },
       ],
       '@typescript-eslint/no-confusing-void-expression': 'off',
+      // SDKs (e.g. @google/genai) declare plain data shapes as classes; object literals are the
+      // documented way to construct them.
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       '@typescript-eslint/no-unnecessary-condition': [
         'error',
         { allowConstantLoopConditions: true },
       ],
+    },
+  },
+  {
+    // Vitest asymmetric matchers (expect.any, expect.objectContaining) are typed as any.
+    files: ['**/*.test.ts', '**/*.test.tsx', '**/test-utils.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
     },
   },
   {
