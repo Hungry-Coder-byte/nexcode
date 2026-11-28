@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process';
 import { mkdir, open, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { rgPath } from '@vscode/ripgrep';
+import { rgPath as rawRgPath } from '@vscode/ripgrep';
+
+/** In packaged Electron apps the binary lives in app.asar.unpacked, not inside the archive. */
+const rgPath = rawRgPath.replace(/([\\/])app\.asar([\\/])/, '$1app.asar.unpacked$2');
 import { truncateMiddle } from '@nexcode/shared';
 import { createTwoFilesPatch } from 'diff';
 import { z } from 'zod';

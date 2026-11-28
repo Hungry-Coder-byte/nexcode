@@ -142,6 +142,14 @@ export class Agent {
     return this.opts.session;
   }
 
+  get checkpoints(): CheckpointManager | undefined {
+    return this.opts.checkpoints;
+  }
+
+  get workspace(): Workspace {
+    return this.opts.workspace;
+  }
+
   get permissions(): PermissionPolicy {
     return this.opts.permissions;
   }

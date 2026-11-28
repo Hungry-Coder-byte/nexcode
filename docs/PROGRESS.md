@@ -8,7 +8,7 @@ See [PLAN.md](./PLAN.md) for the full specification.
 - [x] Phase 2 — Provider layer (packages/providers)
 - [x] Phase 3 — Agent engine (packages/core)
 - [x] Phase 4 — CLI (apps/cli)
-- [ ] Phase 5 — Desktop app (apps/desktop)
+- [x] Phase 5 — Desktop app (apps/desktop)
 - [ ] Phase 6 — Website (apps/web)
 - [ ] Phase 7 — Release pipeline
 - [ ] Phase 8 — Hardening & final verification
@@ -103,9 +103,46 @@ Verification (2026-11-28):
 Known limits: Ollama's `prompt_eval_count` excludes its KV-cached prefix, so local input-token
 counts are lower than the full prompt size.
 
+## Phase 5 — Desktop app ✅
+
+Plan: electron-vite (main ESM, sandboxed CJS preload, React renderer) with the engine in the main
+process (`Engine` hosts many concurrent `AgentSession`s); typed `window.nexcode` bridge
+(`src/shared/ipc.ts`), every IPC handler validates arguments with zod and checks the sender frame;
+strict CSP (header in dev, `<meta>` injected at build for file://); renderer: Tailwind 4 + Radix
+(shadcn-style components), react-markdown + highlight.js, Monaco diff/editor bundled locally,
+xterm.js + node-pty; keys in the OS keychain via the shared `KeychainSecretStore` (same entries as
+the CLI); electron-updater (feed baked from `NEXCODE_GITHUB_REPO`); electron-log with secret
+redaction; electron-builder (dmg/zip arm64+x64, NSIS, AppImage+deb) with icons generated from the
+SVG logo.
+
+Verification (2026-11-28):
+
+- `pnpm --filter @nexcode/desktop typecheck` (node + web projects) ✓, `lint` ✓, `test` 4 ✓
+  (secret redaction, spawn-helper fix, shortcuts, renderer event reducer).
+- `electron-vite dev` boots (log: "Nexcode 0.1.0 started (darwin arm64)").
+- `electron-builder --mac dmg --arm64` → `release/Nexcode-0.1.0-mac-arm64.dmg` (130 MB, unsigned);
+  verified the app bundle contains the keyring `.node`, ripgrep binary and node-pty prebuilds in
+  `app.asar.unpacked`.
+- Installed the DMG (mounted with hdiutil, copied `Nexcode.app` to a scratch Applications folder)
+  and ran the Playwright Electron suite against the **installed** binary
+  (`NEXCODE_E2E_EXECUTABLE=…/Nexcode.app/Contents/MacOS/Nexcode pnpm test:e2e`): 3/3 passed —
+  (1) onboarding lists providers incl. coming-soon, renderer has no `require`/`process` and only the
+  bridge; (2) configure Ollama → choose model → open temp project → send task → permission dialog →
+  "Allow once" → `hello.txt` = `hi` on disk → listed in the Diff panel; (3) Files panel lists project
+  files, Terminal → Shell runs a real pty command.
+
+Bugs found and fixed while verifying: main bundle resolved `@nexcode/core` from a stale `dist/`
+(SSR resolve conditions); node-pty prebuilds ship `spawn-helper` without +x (`posix_spawnp failed`)
+— fixed by a postinstall script and an electron-builder `afterPack` hook; pnpm optional platform
+packages (keyring/ripgrep binaries) were not collected by electron-builder — now declared as
+`optionalDependencies`.
+
+Known limits: builds are unsigned until signing secrets exist (Phase 7). A macOS x64 DMG must be
+built on an Intel runner (native optional packages are per-arch); the release workflow does this.
+
 ## Current phase
 
-Phase 5 — Desktop app
+Phase 6 — Website (being built in parallel on a separate branch)
 
 ## Blockers
 

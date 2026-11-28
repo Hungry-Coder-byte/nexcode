@@ -1,0 +1,180 @@
+/**
+ * Typed contract between the Electron main process and the renderer. The preload script exposes
+ * exactly this surface as `window.nexcode`; nothing else from Node/Electron reaches the renderer.
+ */
+import type {
+  AgentEvent,
+  McpServerConfig,
+  McpServerStatus,
+  PermissionRequest,
+  Settings,
+  SettingsInput,
+  TodoItem,
+} from '@nexcode/core';
+import type { ProviderSummary } from '@nexcode/providers';
+import type {
+  ContentPart,
+  Message,
+  ModelInfo,
+  PermissionDecision,
+  PermissionMode,
+  ProviderId,
+  Session,
+  Usage,
+} from '@nexcode/shared';
+
+export interface AppInfo {
+  version: string;
+  platform: NodeJS.Platform;
+  arch: string;
+  electron: string;
+  chrome: string;
+  node: string;
+  userData: string;
+  dataDir: string;
+  logsDir: string;
+  isPackaged: boolean;
+  updatesConfigured: boolean;
+}
+
+export interface ProviderState extends ProviderSummary {
+  keyStored: boolean;
+  baseUrl?: string | undefined;
+}
+
+export interface Project {
+  path: string;
+  name: string;
+  addedAt: string;
+}
+
+export interface SessionView {
+  session: Session;
+  messages: Message[];
+  running: boolean;
+  todos: TodoItem[];
+  usage: Usage;
+  mode: PermissionMode;
+  model: ModelInfo;
+  mcp: McpServerStatus[];
+  turns: { turnId: string; text: string; createdAt: string }[];
+}
+
+export interface ChangedFile {
+  path: string;
+  absPath: string;
+  before: string;
+  after: string;
+  existedBefore: boolean;
+  existsNow: boolean;
+  binary: boolean;
+  reviewed: boolean;
+}
+
+export interface DirEntry {
+  name: string;
+  path: string;
+  type: 'file' | 'dir';
+}
+
+export interface PermissionPrompt extends PermissionRequest {
+  requestId: string;
+  sessionId: string;
+}
+
+export type UpdateStatus =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'available'; version: string }
+  | { state: 'not-available' }
+  | { state: 'downloading'; percent: number }
+  | { state: 'downloaded'; version: string }
+  | { state: 'error'; message: string }
+  | { state: 'disabled'; reason: string };
+
+export interface NexcodeApi {
+  app: {
+    info(): Promise<AppInfo>;
+    copyDiagnostics(): Promise<void>;
+    openPath(path: string): Promise<void>;
+    openExternal(url: string): Promise<void>;
+    checkForUpdates(): Promise<UpdateStatus>;
+    installUpdate(): Promise<void>;
+    onUpdateStatus(cb: (s: UpdateStatus) => void): () => void;
+    onError(cb: (message: string) => void): () => void;
+  };
+  settings: {
+    get(): Promise<{ global: SettingsInput; merged: Settings }>;
+    updateGlobal(patch: SettingsInput): Promise<Settings>;
+  };
+  providers: {
+    list(): Promise<ProviderState[]>;
+    setKey(id: ProviderId, key: string): Promise<{ ok: boolean; error?: string }>;
+    deleteKey(id: ProviderId): Promise<void>;
+    setBaseUrl(id: ProviderId, baseUrl: string | null): Promise<{ ok: boolean; error?: string }>;
+    validate(id: ProviderId): Promise<{ ok: boolean; error?: string }>;
+    listModels(id: ProviderId): Promise<ModelInfo[]>;
+    detectOllama(): Promise<{ running: boolean; models: ModelInfo[] }>;
+  };
+  projects: {
+    list(): Promise<Project[]>;
+    pick(): Promise<Project | undefined>;
+    remove(path: string): Promise<void>;
+  };
+  sessions: {
+    list(filter?: { cwd?: string; query?: string }): Promise<Session[]>;
+    create(input: { cwd: string; providerId: ProviderId; modelId: string }): Promise<SessionView>;
+    open(id: string): Promise<SessionView>;
+    rename(id: string, title: string): Promise<Session>;
+    delete(id: string): Promise<void>;
+    exportMarkdown(id: string): Promise<string | undefined>;
+    running(): Promise<string[]>;
+  };
+  agent: {
+    send(sessionId: string, content: ContentPart[]): Promise<void>;
+    stop(sessionId: string): Promise<void>;
+    undo(
+      sessionId: string,
+      turnId: string,
+    ): Promise<{ restoredFiles: string[]; removedMessages: number }>;
+    setModel(sessionId: string, providerId: ProviderId, modelId: string): Promise<SessionView>;
+    setMode(sessionId: string, mode: PermissionMode): Promise<void>;
+    compact(sessionId: string): Promise<number>;
+    respondPermission(requestId: string, decision: PermissionDecision): Promise<void>;
+    onEvent(cb: (sessionId: string, event: AgentEvent) => void): () => void;
+    onPermission(cb: (prompt: PermissionPrompt) => void): () => void;
+    onPermissionResolved(cb: (requestId: string) => void): () => void;
+  };
+  files: {
+    list(cwd: string, rel: string): Promise<DirEntry[]>;
+    read(cwd: string, rel: string): Promise<{ content: string; binary: boolean; size: number }>;
+    changed(sessionId: string): Promise<ChangedFile[]>;
+    revert(sessionId: string, absPath: string): Promise<void>;
+    accept(sessionId: string, absPath: string): Promise<void>;
+  };
+  terminal: {
+    create(cwd: string, cols: number, rows: number): Promise<string>;
+    write(id: string, data: string): void;
+    resize(id: string, cols: number, rows: number): void;
+    kill(id: string): Promise<void>;
+    onData(cb: (id: string, data: string) => void): () => void;
+    onExit(cb: (id: string, code: number) => void): () => void;
+  };
+  mcp: {
+    test(
+      name: string,
+      config: McpServerConfig,
+    ): Promise<{ ok: true; tools: string[] } | { ok: false; error: string }>;
+  };
+}
+
+/** Event channels pushed from main to the renderer. */
+export const EVENTS = {
+  agentEvent: 'agent:event',
+  permission: 'agent:permission',
+  permissionResolved: 'agent:permission-resolved',
+  terminalData: 'terminal:data',
+  terminalExit: 'terminal:exit',
+  updateStatus: 'app:update-status',
+  error: 'app:error',
+} as const;

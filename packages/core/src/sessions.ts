@@ -352,6 +352,40 @@ export class CheckpointManager {
   }
 
   /**
+   * Returns the state of `absPath` before the earliest of `turnIds` changed it, or undefined if
+   * none of those turns touched it.
+   */
+  async baseline(
+    turnIds: string[],
+    absPath: string,
+  ): Promise<{ existed: boolean; content?: Buffer } | undefined> {
+    for (const t of turnIds) {
+      const entry = (await this.manifest(t)).files[absPath];
+      if (!entry) continue;
+      if (!entry.existed || !entry.blob) return { existed: false };
+      return { existed: true, content: await readFile(path.join(this.dir, 'blobs', entry.blob)) };
+    }
+    return undefined;
+  }
+
+  /** Restores a single file to its baseline across `turnIds` (per-file revert). */
+  async restoreFile(turnIds: string[], absPath: string): Promise<boolean> {
+    const base = await this.baseline(turnIds, absPath);
+    if (!base) return false;
+    await this.mutex.run(async () => {
+      if (base.existed && base.content) {
+        await mkdir(path.dirname(absPath), { recursive: true });
+        await writeFile(absPath, base.content);
+      } else {
+        await unlink(absPath).catch((err: unknown) => {
+          if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+        });
+      }
+    });
+    return true;
+  }
+
+  /**
    * Restores every file changed in `turnIds` (ordered oldest first) to its state before the
    * first of those turns touched it. Returns the restored paths.
    */

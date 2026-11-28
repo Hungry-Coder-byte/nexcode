@@ -117,3 +117,38 @@ flowchart LR
   `~/.nexcode/settings.json` and keys to the OS keychain.
 - Built with tsup into a single `dist/cli.js` with `@nexcode/*` inlined; `NEXCODE_HOME` overrides
   the home directory (used by tests).
+
+## Desktop app (`apps/desktop`)
+
+```mermaid
+flowchart LR
+  subgraph Renderer [Renderer — sandboxed, contextIsolated, CSP]
+    UI[React UI: sidebar, chat, composer, Diff/Files/Terminal/Todos/Usage, settings]
+    Store[(store.ts)]
+  end
+  subgraph Preload
+    Bridge[window.nexcode — typed API only]
+  end
+  subgraph Main [Main process]
+    IPC[ipc.ts — zod-validated handlers, sender check]
+    Engine[Engine — Map of AgentSession]
+    PTY[Terminals — node-pty]
+    Upd[Updater — electron-updater]
+    Log[electron-log + redaction]
+  end
+  UI <--> Store
+  Store <--> Bridge
+  Bridge <-->|invoke / events| IPC
+  IPC --> Engine
+  IPC --> PTY
+  IPC --> Upd
+  Engine -->|@nexcode/core| Core[(agent engine)]
+  Engine --> KC[(OS keychain)]
+```
+
+- Events from every running session are pushed as `agent:event (sessionId, AgentEvent)`; permission
+  requests are queued in the renderer and answered with `agent:respond-permission`.
+- Sessions/settings live in `~/.nexcode` (shared with the CLI); window/app state and logs in
+  Electron `userData`. `NEXCODE_HOME` / `NEXCODE_USER_DATA` override both (used by e2e tests).
+- The Diff panel computes per-file before/after from checkpoint baselines; "Revert" restores one file,
+  "Accept" marks it reviewed.
