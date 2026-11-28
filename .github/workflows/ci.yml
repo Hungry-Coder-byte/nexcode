@@ -32,3 +32,24 @@ jobs:
         run: pnpm lint
       - name: Test
         run: pnpm test
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build CLI image
+        run: docker build -f apps/cli/Dockerfile -t nexcode:ci .
+      - name: Smoke-test CLI image
+        run: |
+          docker run --rm nexcode:ci --version
+          docker run --rm nexcode:ci providers
+      - name: Build website image
+        run: docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_SITE_URL=http://localhost:3000 -t nexcode-web:ci .
+      - name: Smoke-test website image
+        run: |
+          docker run -d --name web -p 3000:3000 nexcode-web:ci
+          for _ in $(seq 1 30); do curl -fs http://localhost:3000/ >/dev/null && break; sleep 1; done
+          curl -fs http://localhost:3000/download >/dev/null
+          docker rm -f web

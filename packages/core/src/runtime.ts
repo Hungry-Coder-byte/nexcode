@@ -32,9 +32,18 @@ export async function resolveProviderConfig(
     provider.metadata.requiresApiKey || providerId === 'openai-compatible'
       ? await secrets.get(providerId)
       : undefined;
+  // Containers/CI can point at local servers via env; settings always win. (Deliberately no env
+  // override for cloud providers' base URLs, which would silently redirect API keys.)
+  const envBaseUrl =
+    providerId === 'ollama'
+      ? process.env.OLLAMA_BASE_URL
+      : providerId === 'openai-compatible'
+        ? process.env.OPENAI_COMPAT_BASE_URL
+        : undefined;
+  const baseUrl = s?.baseUrl ?? (envBaseUrl?.trim() || undefined);
   return {
     ...(apiKey ? { apiKey } : {}),
-    ...(s?.baseUrl ? { baseUrl: s.baseUrl } : {}),
+    ...(baseUrl ? { baseUrl } : {}),
     ...(s?.contextLength ? { contextLength: s.contextLength } : {}),
   };
 }

@@ -228,6 +228,26 @@ Verification (2026-11-28):
 Known limits: Lighthouse not measured. Cloud providers (Anthropic, OpenAI, Gemini) are implemented and
 unit-tested but not live-verified (no keys). Windows/Linux installers built but not executed here.
 
+## Follow-up — Docker images ✅
+
+Added `apps/cli/Dockerfile`, `apps/web/Dockerfile`, `compose.yaml`, `.dockerignore`, a CI job that
+builds and smoke-tests both images, and a release job pushing linux/amd64 + linux/arm64 images to
+GHCR. The CLI reads API keys from env vars in containers (no keychain there); `OLLAMA_BASE_URL` /
+`OPENAI_COMPAT_BASE_URL` env fallbacks. The desktop app is not containerized (GUI).
+
+Verification (2026-11-28):
+
+- `docker build -f apps/cli/Dockerfile` → 535 MB image; `--version`, `providers` work; missing key
+  gives "An Anthropic API key is required. Run "nexcode login anthropic" or set ANTHROPIC_API_KEY.",
+  exit 1 (no keychain crash).
+- Real task in the container (`-v $PWD:/workspace`, `OLLAMA_BASE_URL=http://host.docker.internal:11434`,
+  gemma4): list_dir → read_file → edit_file → `node test.js` PASS, exit 0; fix visible on the host;
+  session persisted in the `/data` volume. Interactive TUI in a pty: banner, `/help`, `/exit` (exit 0).
+- `docker build -f apps/web/Dockerfile` → 329 MB image; container: `/`, `/download` (live Joplin
+  releases), `/docs`, `/changelog`, `/privacy`, `/sitemap.xml`, Pagefind, screenshots → 200; unknown
+  page → 404; `/api/revalidate` ok with the secret, 401 without; healthcheck `healthy`.
+- `docker compose config` valid; actionlint clean; core tests incl. env secret store pass.
+
 ## Current phase
 
 All phases complete.

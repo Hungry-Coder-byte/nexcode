@@ -1,0 +1,96 @@
+# Docker
+
+The `nexcode` CLI and the website ship as container images. The desktop app is a graphical
+application and is installed normally — see [Install](/docs/install).
+
+Running the CLI in a container is also a good way to **sandbox the agent**: shell commands it runs can
+only touch the folder you mount.
+
+## Build the images
+
+From a checkout of the repository (release builds are also published to the GitHub Container
+Registry as `ghcr.io/<owner>/<repo>/cli` and `ghcr.io/<owner>/<repo>/web`):
+
+```bash
+docker build -f apps/cli/Dockerfile -t nexcode .
+```
+
+```bash
+docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_SITE_URL=https://your-site.example --build-arg NEXCODE_GITHUB_REPO=owner/name -t nexcode-web .
+```
+
+## Run the CLI
+
+Mount your project at `/workspace` and a volume at `/data` (settings and sessions). Containers have
+no OS keychain, so pass API keys as environment variables:
+
+```bash
+docker run --rm -it -v "$PWD:/workspace" -v nexcode-data:/data -e ANTHROPIC_API_KEY nexcode --provider anthropic --model claude-opus-5-5
+```
+
+`-e ANTHROPIC_API_KEY` without a value forwards the variable from your shell, so the key never
+appears in your shell history or in a file. One-shot mode works the same way:
+
+```bash
+docker run --rm -v "$PWD:/workspace" -v nexcode-data:/data -e OPENAI_API_KEY nexcode -p "fix the failing tests" --provider openai --model gpt-5 --mode auto-edit
+```
+
+| Variable                                          | Used for                                         |
+| ------------------------------------------------- | ------------------------------------------------ |
+| `ANTHROPIC_API_KEY`                               | Anthropic                                        |
+| `OPENAI_API_KEY`                                  | OpenAI                                           |
+| `GEMINI_API_KEY` or `GOOGLE_API_KEY`              | Google Gemini                                    |
+| `OPENAI_COMPAT_API_KEY`, `OPENAI_COMPAT_BASE_URL` | OpenAI-compatible servers                        |
+| `OLLAMA_BASE_URL`                                 | Ollama server (default `http://localhost:11434`) |
+| `NEXCODE_HOME`                                    | Where `.nexcode/` lives (the image uses `/data`) |
+
+Settings files take precedence over `OLLAMA_BASE_URL` / `OPENAI_COMPAT_BASE_URL`. Environment
+variables take precedence over keys stored with `nexcode login`. On a normal (non-container) install,
+prefer `nexcode login`, which uses your OS keychain.
+
+### Using Ollama on the host
+
+Inside a container, `localhost` is the container itself. On Docker Desktop (macOS/Windows), point at
+the host:
+
+```bash
+docker run --rm -it -v "$PWD:/workspace" -v nexcode-data:/data -e OLLAMA_BASE_URL=http://host.docker.internal:11434 nexcode --provider ollama --model llama3
+```
+
+On Linux, add `--add-host=host.docker.internal:host-gateway` and make sure Ollama listens on an
+address the container can reach (`OLLAMA_HOST=0.0.0.0 ollama serve`).
+
+### File ownership on Linux
+
+The image runs as the unprivileged `node` user (uid 1000). If your user has a different uid, run as
+yourself and keep the data directory in a folder you own:
+
+```bash
+docker run --rm -it --user "$(id -u):$(id -g)" -e NEXCODE_HOME=/workspace/.nexcode-home -v "$PWD:/workspace" -e ANTHROPIC_API_KEY nexcode
+```
+
+Add `.nexcode-home/` to your `.gitignore` if you use that layout.
+
+## Docker Compose
+
+The repository's `compose.yaml` runs the website, or the CLI together with an Ollama container:
+
+```bash
+docker compose up web
+```
+
+```bash
+PROJECT_DIR="$PWD" docker compose -f /path/to/nexcode/compose.yaml --profile cli run --rm cli
+```
+
+Pull a model into the Ollama container once: `docker compose --profile cli exec ollama ollama pull llama3`.
+
+## Self-host the website
+
+```bash
+docker run -d -p 3000:3000 -e NEXCODE_GITHUB_REPO=owner/name -e REVALIDATE_SECRET -e GITHUB_TOKEN nexcode-web
+```
+
+`NEXT_PUBLIC_SITE_URL` is baked in at build time. Download and changelog pages refresh from the
+GitHub Releases API every 10 minutes, or immediately via `POST /api/revalidate` with
+`Authorization: Bearer <REVALIDATE_SECRET>`.

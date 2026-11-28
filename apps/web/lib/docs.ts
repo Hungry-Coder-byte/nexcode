@@ -40,6 +40,12 @@ export const DOC_SECTIONS: DocSection[] = [
         title: 'Quickstart',
         description: 'Set up a provider and run your first Nexcode session.',
       },
+      {
+        slug: ['docker'],
+        file: 'docker',
+        title: 'Docker',
+        description: 'Run the nexcode CLI in a container, or self-host the website image.',
+      },
     ],
   },
   {

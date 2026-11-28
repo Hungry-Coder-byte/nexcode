@@ -49,6 +49,23 @@ for scripts and CI, where the exit code reflects success:
 nexcode -p "add tests for src/utils.ts and make them pass" --mode auto-edit
 ```
 
+### Docker
+
+The CLI and website ship as images (`apps/cli/Dockerfile`, `apps/web/Dockerfile`, `compose.yaml`).
+Running the agent in a container sandboxes its shell commands to the mounted folder. Containers have
+no OS keychain, so keys come from environment variables:
+
+```bash
+docker build -f apps/cli/Dockerfile -t nexcode .
+```
+
+```bash
+docker run --rm -it -v "$PWD:/workspace" -v nexcode-data:/data -e ANTHROPIC_API_KEY nexcode
+```
+
+See the Docker docs page (`apps/web/content/docs/docker.mdx`) for Ollama on the host, Compose and
+self-hosting the website.
+
 ## Develop
 
 Requirements: Node.js 22.12+, pnpm 11. Optional: a running [Ollama](https://ollama.com) for live

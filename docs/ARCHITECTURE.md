@@ -171,3 +171,13 @@ publish with provenance, publish release, website revalidation. See `docs/RELEAS
 Workspace confinement (realpath), permission policy, project trust for capability-granting project
 settings, OS-keychain-only keys, sandboxed renderer with CSP and validated IPC. See
 `docs/SECURITY.md`.
+
+## Container images
+
+- `apps/cli/Dockerfile`: installs only `nexcode` and the workspace packages it bundles,
+  `pnpm deploy --prod` into a slim runtime with git; runs as `node`, project at `/workspace`,
+  `NEXCODE_HOME=/data`. Keys from env vars (`EnvThenKeychainSecretStore`).
+- `apps/web/Dockerfile`: Next.js `output: 'standalone'` (enabled by `NEXCODE_STANDALONE=1`) plus static
+  assets and the Pagefind index; healthcheck on `/`.
+- `compose.yaml`: `web`, and `cli` + `ollama` under the `cli` profile. CI builds and smoke-tests both
+  images; the release workflow pushes multi-arch images to GHCR.

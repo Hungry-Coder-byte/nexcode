@@ -1,0 +1,55 @@
+# Nexcode with Docker Compose.
+#   Website:            docker compose up web            → http://localhost:3000
+#   CLI + local Ollama: docker compose run --rm cli      (run from the project folder via PROJECT_DIR)
+# Keys for cloud providers are passed through from your shell environment.
+name: nexcode
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+        NEXCODE_GITHUB_REPO: ${NEXCODE_GITHUB_REPO:-}
+    image: nexcode-web
+    ports:
+      - '3000:3000'
+    environment:
+      NEXCODE_GITHUB_REPO: ${NEXCODE_GITHUB_REPO:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [cli]
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - '11434:11434'
+
+  cli:
+    build:
+      context: .
+      dockerfile: apps/cli/Dockerfile
+    image: nexcode
+    profiles: [cli]
+    stdin_open: true
+    tty: true
+    depends_on: [ollama]
+    working_dir: /workspace
+    volumes:
+      - ${PROJECT_DIR:-.}:/workspace
+      - nexcode-data:/data
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
+      OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
+
+volumes:
+  nexcode-data:
+  ollama:

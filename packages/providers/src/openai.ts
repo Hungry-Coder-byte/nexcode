@@ -128,9 +128,12 @@ interface OpenAIFlavor {
 
 function makeClient(flavor: OpenAIFlavor, config: ProviderConfig): OpenAI {
   if (flavor.requireKey && !config.apiKey) {
-    throw new InvalidApiKeyError(`An ${flavor.displayName} API key is required.`, {
-      providerId: flavor.id,
-    });
+    throw new InvalidApiKeyError(
+      `An ${flavor.displayName} API key is required. Run "nexcode login ${flavor.id}" or set OPENAI_API_KEY.`,
+      {
+        providerId: flavor.id,
+      },
+    );
   }
   const baseURL = config.baseUrl ?? flavor.defaultBaseUrl;
   return new OpenAI({

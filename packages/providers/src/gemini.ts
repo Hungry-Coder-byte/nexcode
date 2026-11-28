@@ -27,7 +27,10 @@ export const geminiConfigSchema = z.object({
 
 function client(config: ProviderConfig): GoogleGenAI {
   if (!config.apiKey) {
-    throw new InvalidApiKeyError('A Google Gemini API key is required.', { providerId: ID });
+    throw new InvalidApiKeyError(
+      'A Google Gemini API key is required. Run "nexcode login gemini" or set GEMINI_API_KEY.',
+      { providerId: ID },
+    );
   }
   return new GoogleGenAI({
     apiKey: config.apiKey,

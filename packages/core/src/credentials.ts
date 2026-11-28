@@ -58,3 +58,67 @@ export function maskSecret(secret: string): string {
   if (secret.length <= 10) return '•'.repeat(secret.length);
   return `${secret.slice(0, 4)}…${secret.slice(-4)}`;
 }
+
+/** Environment variables checked (in order) for each provider's API key. */
+export const API_KEY_ENV_VARS: Partial<Record<ProviderId, string[]>> = {
+  anthropic: ['ANTHROPIC_API_KEY'],
+  openai: ['OPENAI_API_KEY'],
+  gemini: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
+  'openai-compatible': ['OPENAI_COMPAT_API_KEY'],
+};
+
+/**
+ * Read-only keys from environment variables — for containers and CI, where no OS keychain exists.
+ * Keys passed this way live only in the process environment; Nexcode never writes them anywhere.
+ */
+export class EnvSecretStore implements SecretStore {
+  constructor(private readonly env: NodeJS.ProcessEnv = process.env) {}
+
+  get(providerId: ProviderId): Promise<string | undefined> {
+    for (const name of API_KEY_ENV_VARS[providerId] ?? []) {
+      const value = this.env[name]?.trim();
+      if (value) return Promise.resolve(value);
+    }
+    return Promise.resolve(undefined);
+  }
+
+  set(providerId: ProviderId): Promise<void> {
+    const names = API_KEY_ENV_VARS[providerId]?.join(' or ') ?? 'an environment variable';
+    return Promise.reject(
+      new Error(`Keys from the environment are read-only; set ${names} instead.`),
+    );
+  }
+
+  delete(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+/**
+ * Environment variables first, then the OS keychain. A keychain that is unavailable (e.g. no
+ * Secret Service inside a container) is treated as empty for reads.
+ */
+export class EnvThenKeychainSecretStore implements SecretStore {
+  constructor(
+    private readonly env: EnvSecretStore = new EnvSecretStore(),
+    private readonly keychain: SecretStore = new KeychainSecretStore(),
+  ) {}
+
+  async get(providerId: ProviderId): Promise<string | undefined> {
+    const fromEnv = await this.env.get(providerId);
+    if (fromEnv) return fromEnv;
+    try {
+      return await this.keychain.get(providerId);
+    } catch {
+      return undefined;
+    }
+  }
+
+  set(providerId: ProviderId, secret: string): Promise<void> {
+    return this.keychain.set(providerId, secret);
+  }
+
+  delete(providerId: ProviderId): Promise<void> {
+    return this.keychain.delete(providerId);
+  }
+}

@@ -69,6 +69,14 @@ validation/storage and learn whether one is stored. Log lines and “Copy diagno
 through `redact()` (`apps/desktop/src/main/redact.ts`, tested). Keys are sent only to the configured
 provider endpoint.
 
+**Containers and CI.** No OS keychain exists in a container, so the CLI also reads keys from
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`/`GOOGLE_API_KEY` and `OPENAI_COMPAT_API_KEY`
+(environment first, then keychain). Nexcode never writes these anywhere. Base-URL overrides from the
+environment exist only for local servers (`OLLAMA_BASE_URL`, `OPENAI_COMPAT_BASE_URL`); there is
+deliberately none for cloud providers, so an inherited variable cannot silently redirect a key. The
+CLI image runs as an unprivileged user, and the agent's shell can only reach the mounted project folder
+and `/data`.
+
 ### Desktop app — `apps/desktop/src/main`
 
 - `BrowserWindow`: `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`,

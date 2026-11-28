@@ -24,7 +24,10 @@ export const anthropicConfigSchema = z.object({
 
 function client(config: ProviderConfig): Anthropic {
   if (!config.apiKey) {
-    throw new InvalidApiKeyError('An Anthropic API key is required.', { providerId: ID });
+    throw new InvalidApiKeyError(
+      'An Anthropic API key is required. Run "nexcode login anthropic" or set ANTHROPIC_API_KEY.',
+      { providerId: ID },
+    );
   }
   return new Anthropic({
     apiKey: config.apiKey,

@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   pageExtensions: ['ts', 'tsx', 'md', 'mdx'],
   transpilePackages: ['@nexcode/providers', '@nexcode/shared'],
   poweredByHeader: false,
+  // Self-contained server bundle for the Docker image (apps/web/Dockerfile sets NEXCODE_STANDALONE=1).
+  ...(process.env.NEXCODE_STANDALONE === '1' ? { output: 'standalone' as const } : {}),
   outputFileTracingRoot: repoRoot,
   reactStrictMode: true,
   // The site builds with webpack (`next build --webpack`): Turbopack cannot yet map the `.js`

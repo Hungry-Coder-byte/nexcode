@@ -346,3 +346,26 @@ describe('sessions and checkpoints', () => {
     expect(await readFile(a, 'utf8')).toBe('original');
   });
 });
+
+describe('secret stores', () => {
+  it('reads keys from env first and tolerates a missing keychain', async () => {
+    const { EnvSecretStore, EnvThenKeychainSecretStore } = await import('./credentials.js');
+    const broken = {
+      get: () => Promise.reject(new Error('no Secret Service')),
+      set: () => Promise.resolve(),
+      delete: () => Promise.resolve(),
+    };
+    const store = new EnvThenKeychainSecretStore(
+      new EnvSecretStore({
+        GEMINI_API_KEY: '',
+        GOOGLE_API_KEY: 'g-key',
+        ANTHROPIC_API_KEY: 'a-key',
+      }),
+      broken,
+    );
+    expect(await store.get('anthropic')).toBe('a-key');
+    expect(await store.get('gemini')).toBe('g-key');
+    expect(await store.get('openai')).toBeUndefined();
+    await expect(new EnvSecretStore({}).set('openai')).rejects.toThrow(/OPENAI_API_KEY/);
+  });
+});

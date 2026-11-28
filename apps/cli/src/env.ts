@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import {
   defaultDataDir,
   globalSettingsPath,
-  KeychainSecretStore,
+  EnvThenKeychainSecretStore,
   loadSettings,
   resolveProviderConfig,
   updateSettingsFile,
@@ -42,7 +42,8 @@ export function cliEnv(): CliEnv {
   return {
     home,
     dataDir: home ? `${home}/.nexcode` : defaultDataDir(),
-    secrets: new KeychainSecretStore(),
+    // Env vars (ANTHROPIC_API_KEY, …) first — the only option in containers — then the keychain.
+    secrets: new EnvThenKeychainSecretStore(),
   };
 }
 

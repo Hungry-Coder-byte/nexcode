@@ -14,6 +14,7 @@ const CONTENT: Record<string, Loader> = {
   index: () => import('@/content/docs/index.mdx'),
   install: () => import('@/content/docs/install.mdx'),
   quickstart: () => import('@/content/docs/quickstart.mdx'),
+  docker: () => import('@/content/docs/docker.mdx'),
   providers: () => import('@/content/docs/providers.mdx'),
   'providers-anthropic': () => import('@/content/docs/providers-anthropic.mdx'),
   'providers-openai': () => import('@/content/docs/providers-openai.mdx'),
