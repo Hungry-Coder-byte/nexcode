@@ -1,0 +1,16 @@
+node_modules/
+dist/
+out/
+release/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+apps/web/public/pagefind/
+*.log

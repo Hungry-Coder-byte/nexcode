@@ -1,0 +1,25 @@
+{
+  "name": "@nexcode/providers",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LLM provider adapters for Nexcode",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts"
+  }
+}

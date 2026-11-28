@@ -1,0 +1,10 @@
+node_modules
+dist
+out
+release
+.next
+.turbo
+coverage
+pnpm-lock.yaml
+docs/PLAN.md
+apps/web/public/pagefind

@@ -1,0 +1,23 @@
+{
+  "name": "nexcode",
+  "version": "0.1.0",
+  "description": "Nexcode — a multi-provider AI coding agent for your terminal",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "nexcode": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts"
+  },
+  "dependencies": {
+    "@nexcode/shared": "workspace:*"
+  }
+}
