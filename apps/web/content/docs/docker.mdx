@@ -79,6 +79,12 @@ The repository's `compose.yaml` runs the website, or the CLI together with an Ol
 docker compose up web
 ```
 
+If port 3000 is already in use on your machine, pick another host port:
+
+```bash
+WEB_PORT=3100 docker compose up web
+```
+
 ```bash
 PROJECT_DIR="$PWD" docker compose -f /path/to/nexcode/compose.yaml --profile cli run --rm cli
 ```

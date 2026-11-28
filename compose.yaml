@@ -1,5 +1,6 @@
 # Nexcode with Docker Compose.
 #   Website:            docker compose up web            → http://localhost:3000
+#                       (another port: WEB_PORT=3100 docker compose up web)
 #   CLI + local Ollama: docker compose run --rm cli      (run from the project folder via PROJECT_DIR)
 # Keys for cloud providers are passed through from your shell environment.
 name: nexcode
@@ -10,11 +11,11 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:${WEB_PORT:-3000}}
         NEXCODE_GITHUB_REPO: ${NEXCODE_GITHUB_REPO:-}
     image: nexcode-web
     ports:
-      - '3000:3000'
+      - '${WEB_PORT:-3000}:3000'
     environment:
       NEXCODE_GITHUB_REPO: ${NEXCODE_GITHUB_REPO:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
