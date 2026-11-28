@@ -1,23 +1,67 @@
 {
   "name": "nexcode",
   "version": "0.1.0",
-  "description": "Nexcode — a multi-provider AI coding agent for your terminal",
+  "description": "Nexcode \u2014 a multi-provider AI coding agent for your terminal",
   "license": "MIT",
   "type": "module",
   "bin": {
     "nexcode": "./dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
-    "test:live": "vitest run --config vitest.live.config.ts"
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "dev": "tsx --conditions=nexcode-source src/cli.ts"
   },
   "dependencies": {
-    "@nexcode/shared": "workspace:*"
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@google/genai": "^3.6.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@napi-rs/keyring": "^2.1.2",
+    "@vscode/ripgrep": "^1.18.0",
+    "chalk": "^6.0.1",
+    "commander": "^15.1.0",
+    "diff": "^9.0.0",
+    "gpt-tokenizer": "^4.1.2",
+    "ink": "^8.0.0",
+    "ink-spinner": "^5.0.0",
+    "ink-text-input": "^6.0.0",
+    "marked": "^17.0.6",
+    "marked-terminal": "^8.0.1",
+    "openai": "^7.65.0",
+    "picomatch": "^4.0.7",
+    "react": "^19.3.1",
+    "turndown": "^7.2.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nexcode/core": "workspace:*",
+    "@nexcode/providers": "workspace:*",
+    "@nexcode/shared": "workspace:*",
+    "@types/marked-terminal": "^6.1.1",
+    "@types/react": "^19.3.3",
+    "ink-testing-library": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "keywords": [
+    "ai",
+    "coding-agent",
+    "cli",
+    "llm",
+    "anthropic",
+    "openai",
+    "gemini",
+    "ollama"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }

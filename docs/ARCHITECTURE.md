@@ -106,3 +106,14 @@ flowchart LR
 - **Storage**: `<dataDir>/sessions/index.json`, `<id>.jsonl`, `<id>.checkpoints/{turn}.json` and
   `blobs/<sha256>`. API keys only in the OS keychain (service `nexcode`, account `<provider>-api-key`).
 - **Settings**: `~/.nexcode/settings.json` merged with `<project>/.nexcode/settings.json`.
+
+## CLI (`apps/cli`)
+
+- `src/cli.ts` — commander commands; `-p` runs `oneshot.ts` (stdout = answer, stderr = progress,
+  `--json` = event stream, exit code 0 only when the run completes).
+- `src/tui/App.tsx` — Ink app: `<Static>` transcript + live region (streaming Markdown, running
+  tools with output tail, todos, permission prompt, pickers, input, status bar).
+- `src/tui/Wizard.tsx` — first-run / `/login` setup writing `defaultProvider`/`defaultModel` to
+  `~/.nexcode/settings.json` and keys to the OS keychain.
+- Built with tsup into a single `dist/cli.js` with `@nexcode/*` inlined; `NEXCODE_HOME` overrides
+  the home directory (used by tests).

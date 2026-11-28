@@ -7,7 +7,7 @@ See [PLAN.md](./PLAN.md) for the full specification.
 - [x] Phase 1 — Monorepo foundation
 - [x] Phase 2 — Provider layer (packages/providers)
 - [x] Phase 3 — Agent engine (packages/core)
-- [ ] Phase 4 — CLI (apps/cli)
+- [x] Phase 4 — CLI (apps/cli)
 - [ ] Phase 5 — Desktop app (apps/desktop)
 - [ ] Phase 6 — Website (apps/web)
 - [ ] Phase 7 — Release pipeline
@@ -77,9 +77,35 @@ Known limits: small local models (e.g. `mistral:7b`) often describe tool calls i
 them — the engine works, model capability is the limit. Undo rewinds the chosen turn _and all later
 turns_ (consistent history). Checkpoint blobs are removed when the session is deleted.
 
+## Phase 4 — CLI ✅
+
+Plan: commander entry (`nexcode`, `-p`, `config list|get|set|unset|path`, `login`, `logout`,
+`providers`, `sessions`); Ink 8 TUI (Static transcript, live streaming Markdown via marked-terminal,
+colorized diffs, live tool output, todo list, permission prompt y/a/n, pickers, status bar with
+provider/model/mode/token usage, Esc interrupt, Shift+Tab mode cycle); first-run wizard (provider
+list with Ollama auto-detection and coming-soon entries disabled, masked key input validated live
+and stored in the keychain, model picker); tsup bundle inlining `@nexcode/*` for npm.
+
+Verification (2026-11-28):
+
+- `pnpm test` — cli: 9 tests (markdown/diff rendering, SelectList navigation/disabled/escape via
+  ink-testing-library, slash command list, `config set/get/unset` + key refusal + invalid value +
+  `-p` exit code via subprocess).
+- `npm link` → `/Users/…/.nvm/versions/node/v22.17.1/bin/nexcode`, `nexcode --version` = 0.1.0.
+- Real non-interactive task (temp project with failing `test.js`):
+  `nexcode -p "...fix it with edit_file, then run 'node test.js'..." --provider ollama --model gemma4:latest --mode full-auto`
+  → list_dir, read_file, edit_file (`a - b` → `a + b`), shell `node test.js` → PASS, exit 0.
+- Exit codes: missing Anthropic key → 1; coming-soon provider → 1.
+- TUI smoke in a real pty (`script`): banner, `/help`, `/permissions` mode picker, Esc, `/exit`;
+  an `ask`-mode task showed the permission prompt, `y` approved, file written with diff shown.
+- `npm pack --dry-run`: 4 files, 142 kB.
+
+Known limits: Ollama's `prompt_eval_count` excludes its KV-cached prefix, so local input-token
+counts are lower than the full prompt size.
+
 ## Current phase
 
-Phase 4 — CLI
+Phase 5 — Desktop app
 
 ## Blockers
 

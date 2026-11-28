@@ -99,7 +99,8 @@ const MAX_FETCH_BYTES = 5 * 1024 * 1024;
 
 export function htmlToMarkdown(html: string): string {
   const td = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced' });
-  td.remove(['script', 'style', 'noscript', 'iframe', 'svg']);
+  const skipped = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME', 'SVG']);
+  td.remove((node: { nodeName: string }) => skipped.has(node.nodeName.toUpperCase()));
   return td
     .turndown(html)
     .replace(/\n{3,}/g, '\n\n')
