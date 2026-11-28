@@ -8,15 +8,32 @@
 
 const repo = process.env.NEXCODE_GITHUB_REPO;
 const [owner, name] = repo ? repo.split('/') : [];
+// Linux .deb metadata needs a homepage; it comes from configuration, never hardcoded.
+const homepage =
+  process.env.NEXT_PUBLIC_SITE_URL || (repo ? `https://github.com/${repo}` : undefined);
+if (!homepage)
+  console.warn('NEXT_PUBLIC_SITE_URL / NEXCODE_GITHUB_REPO not set: skipping the .deb target.');
 const notarize = Boolean(
   process.env.APPLE_ID && process.env.APPLE_APP_SPECIFIC_PASSWORD && process.env.APPLE_TEAM_ID,
 );
+
+/** Excludes native binaries of other operating systems from an installer. */
+const onlyOs = (keep) =>
+  ['darwin', 'win32', 'linux']
+    .filter((os) => os !== keep)
+    .flatMap((os) => [
+      `!**/node_modules/@napi-rs/keyring-${os}-*/**`,
+      `!**/node_modules/@vscode/ripgrep-${os}-*/**`,
+      `!**/node_modules/node-pty/prebuilds/${os}-*/**`,
+    ]);
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId: 'com.nexcode.desktop',
   productName: 'Nexcode',
+  executableName: 'Nexcode',
   copyright: 'Copyright © Nexcode contributors',
+  ...(homepage ? { extraMetadata: { homepage } } : {}),
   directories: { output: 'release', buildResources: 'build' },
   files: ['out/**/*', 'package.json'],
   asar: true,
@@ -33,6 +50,7 @@ module.exports = {
   publish:
     owner && name ? [{ provider: 'github', owner, repo: name, releaseType: 'release' }] : null,
   mac: {
+    files: onlyOs('darwin'),
     category: 'public.app-category.developer-tools',
     target: [
       { target: 'dmg', arch: ['arm64', 'x64'] },
@@ -47,7 +65,10 @@ module.exports = {
   },
   dmg: { sign: false },
   win: {
-    target: [{ target: 'nsis', arch: ['x64', 'arm64'] }],
+    files: onlyOs('win32'),
+    // Arch comes from the CLI (--x64 / --arm64); building them in separate runs avoids an extra
+    // combined-arch installer.
+    target: ['nsis'],
     icon: 'build/icon.ico',
   },
   nsis: {
@@ -58,6 +79,8 @@ module.exports = {
     createStartMenuShortcut: true,
   },
   linux: {
+    files: onlyOs('linux'),
+    executableName: 'nexcode',
     target: [
       { target: 'AppImage', arch: ['x64', 'arm64'] },
       { target: 'deb', arch: ['x64', 'arm64'] },

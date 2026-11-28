@@ -10,7 +10,7 @@ See [PLAN.md](./PLAN.md) for the full specification.
 - [x] Phase 4 — CLI (apps/cli)
 - [x] Phase 5 — Desktop app (apps/desktop)
 - [x] Phase 6 — Website (apps/web)
-- [ ] Phase 7 — Release pipeline
+- [x] Phase 7 — Release pipeline
 - [ ] Phase 8 — Hardening & final verification
 
 ## Phase 1 — Monorepo foundation ✅
@@ -153,6 +153,7 @@ Screenshots on the home page are real captures from the desktop app
 gemma4 session that fixed a failing test and ran `npm test`.
 
 Verification (2026-11-28, re-run by me after merge):
+
 - `pnpm --filter @nexcode/web typecheck` ✓ · `lint` ✓ · `test` 68 passed.
 - `NEXCODE_GITHUB_REPO=laurent22/joplin pnpm --filter @nexcode/web build` → 29/29 pages, Pagefind
   indexed 15 pages; built home HTML references all 4 screenshots.
@@ -165,15 +166,41 @@ Verification (2026-11-28, re-run by me after merge):
 Known limits: Lighthouse not measured; Cloudflare Pages deployment documented (OpenNext) but not
 installed; Turbopack not used.
 
+## Phase 7 — Release pipeline ✅
+
+Plan: Changesets (`fixed` group CLI + desktop, `version.yml` opens the version PR); `release.yml` on
+`v*` tags: verify tag = versions → draft release → desktop matrix (macOS arm64+x64, Windows x64,
+Linux x64+arm64) with electron-builder `--publish always` (sign/notarize only when secrets exist) →
+npm publish with provenance when `NPM_TOKEN` exists → publish release + website revalidation.
+pnpm `supportedArchitectures` installs x64 + arm64 native binaries so one runner packages both arches;
+per-OS `files` exclusions keep foreign binaries out of installers. `docs/RELEASING.md`.
+
+Verification (2026-11-28):
+- actionlint 1.7.12 (official Docker image, incl. shellcheck) over all 3 workflows: 0 errors.
+- Local unsigned production builds on this Mac, all succeeded: `Nexcode-0.1.0-mac-{arm64,x64}.{dmg,zip}`,
+  `Nexcode-0.1.0-win-{x64,arm64}.exe` (NSIS, built without wine),
+  `Nexcode-0.1.0-linux-{x86_64,arm64}.AppImage`, `Nexcode-0.1.0-linux-{amd64,arm64}.deb`, and
+  `latest-linux*.yml` / `latest.yml` (with `NEXCODE_GITHUB_REPO` set). Checked each macOS bundle has
+  only darwin keyring/ripgrep binaries for its arch set.
+- Website classifier test against these exact artifact names (web tests: 69 passed).
+
+Not verifiable here (needs your GitHub repo / secrets — see Blockers): an actual tag-triggered run,
+signing, notarization, npm publish, revalidation call. Windows and Linux installers were built but
+not run (no Windows/Linux machine).
+
 ## Current phase
 
-Phase 7 — Release pipeline
+Phase 8 — Hardening & final verification
 
 ## Blockers
 
 - **Provider API keys missing** — `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` are not
   set in this environment, so those live suites (`pnpm test:live`) are skipped. To verify, export the
   key(s) and run `pnpm test:live`. Everything else is built and unit-tested.
+- **Release pipeline needs your GitHub repo + secrets** to run end to end: push the repo, set the
+  secrets/variable listed in `docs/RELEASING.md` (`NPM_TOKEN`, Apple `CSC_LINK`/`APPLE_*`, Windows
+  `WIN_CSC_*`, `REVALIDATE_SECRET`, `NEXT_PUBLIC_SITE_URL`), then push a `v*` tag. Apple Developer and
+  Windows code-signing certificates are paid — until then builds are unsigned.
 
 ## Notes
 

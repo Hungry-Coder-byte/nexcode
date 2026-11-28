@@ -8,3 +8,8 @@ allowBuilds:
   node-pty: true
   protobufjs: false
   sharp: true
+# Install native optional packages for both CPU architectures so one machine can package
+# arm64 and x64 desktop builds (keyring, ripgrep).
+supportedArchitectures:
+  os: [current]
+  cpu: [x64, arm64]

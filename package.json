@@ -14,9 +14,14 @@
     "test": "turbo run test",
     "test:live": "turbo run test:live --concurrency=1",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "changeset": "changeset",
+    "version-packages": "changeset version && pnpm install --lockfile-only",
+    "release:tag": "node scripts/tag-release.mjs"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "^1.0.1",
+    "@changesets/cli": "^2.31.1",
     "@eslint/js": "^9.39.5",
     "@types/node": "^22.20.7",
     "eslint": "^9.39.5",
