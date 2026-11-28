@@ -23,6 +23,7 @@ import {
   type Session,
   type Usage,
 } from '@nexcode/shared';
+import { debugEnabled, log } from '../diagnostics.js';
 import { cliVersion, loadCliSettings, updateGlobalSettings, type CliEnv } from '../env.js';
 import { colorizeDiff, formatTokens, oneLine, renderMarkdown } from '../render.js';
 import { SelectList, type SelectItem } from './SelectList.js';
@@ -318,6 +319,7 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
       switch (cmd) {
         case '/exit':
         case '/quit':
+          log('exit: /exit command');
           await s?.dispose();
           exit();
           return;
@@ -518,10 +520,17 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
   );
 
   useInput((ch, key) => {
+    if (debugEnabled) {
+      const mods = Object.entries(key)
+        .filter(([, v]) => v === true)
+        .map(([k]) => k);
+      log(`key ${JSON.stringify(ch)} [${mods.join(',')}] busy=${String(busy)}`);
+    }
     if (key.escape && busy && !permission) abortRef.current?.abort();
     if (key.ctrl && ch === 'c') {
       if (busy) abortRef.current?.abort();
       else {
+        log('exit: Ctrl+C');
         void sessionRef.current?.dispose().finally(() => exit());
       }
     }

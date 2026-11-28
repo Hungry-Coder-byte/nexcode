@@ -15,6 +15,7 @@ import {
 import { getProvider, listProviders } from '@nexcode/providers';
 import { PermissionModeSchema, type PermissionMode } from '@nexcode/shared';
 import { cliEnv, cliVersion, loadCliSettings, parseProviderId, resolveSelection } from './env.js';
+import { initDiagnostics } from './diagnostics.js';
 import { runOneShot } from './oneshot.js';
 import { App } from './tui/App.js';
 
@@ -119,6 +120,7 @@ const program = new Command()
         const sel = await resolveSelection(env, settings, opts);
         if (sel) initial = { providerId: sel.provider.id, modelId: sel.modelId };
       }
+      initDiagnostics(env.dataDir);
       const app = render(
         createElement(App, { env, cwd, initial, resumeId: opts.resume, mode: opts.mode }),
         { exitOnCtrlC: false },
