@@ -1,0 +1,36 @@
+# Google Gemini
+
+Use Gemini models through the Google AI (Gemini) API.
+
+## Get an API key
+
+1. Open [Google AI Studio](https://aistudio.google.com/apikey) and sign in with your Google account.
+2. Click **Create API key** and choose a Google Cloud project.
+3. Usage beyond the free tier is billed through that project.
+
+## Connect
+
+```bash
+nexcode login gemini
+```
+
+Nexcode validates the key by listing models and stores it in the OS keychain. You can also choose
+**Google Gemini** in the first-run setup or run `/login gemini` inside a session.
+
+## Models
+
+`/model` lists the Gemini models available to your key, read live from the Gemini API. The default
+model is `gemini-2.5-pro`.
+
+```bash
+nexcode --provider gemini --model <model-id>
+```
+
+## Features
+
+Streaming responses with native function calling.
+
+<Callout type="note">
+  This provider uses the Gemini Developer API with an API key. Gemini through Google Cloud Vertex AI
+  is listed as a separate provider and is coming soon.
+</Callout>

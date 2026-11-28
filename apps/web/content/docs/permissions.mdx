@@ -1,0 +1,131 @@
+# Permissions
+
+Nexcode decides for every tool call whether to run it, ask you, or block it. You control this with a
+**permission mode** and optional **allow** and **deny** rules.
+
+## Permission modes
+
+| Mode            | File edits | Shell commands, web fetches, MCP tools | Dangerous commands |
+| --------------- | ---------- | -------------------------------------- | ------------------ |
+| `ask` (default) | Ask        | Ask                                    | Ask                |
+| `auto-edit`     | Allowed    | Ask                                    | Ask                |
+| `full-auto`     | Allowed    | Allowed                                | **Ask**            |
+
+Read-only tools — `read_file`, `list_dir`, `glob`, `grep`, `shell_output` — and the agent’s task
+list (`todo_write`) never need approval.
+
+Set the mode:
+
+- for one run: `nexcode --mode auto-edit`
+- inside a session: press **Shift+Tab** to cycle modes, or use `/permissions`
+- as the default: `"permissions": { "mode": "auto-edit" }` in `settings.json`, or
+  `nexcode config set permissions.mode auto-edit`
+
+When Nexcode asks, you can answer **allow once**, **always allow** or **deny**.
+
+## How a decision is made
+
+For each tool call, Nexcode checks in this order:
+
+1. **Deny rules** — if one matches, the call is blocked. This applies to every tool, including
+   read-only ones.
+2. **Read-only tools** are allowed.
+3. **Dangerous shell commands** always ask, whatever the mode and allow rules say.
+4. **Allow rules** — if they match, the call runs without asking.
+5. Otherwise the **mode** decides (see the table above).
+
+## Rule syntax
+
+Rules live in `settings.json` under `permissions.allow` and `permissions.deny`:
+
+```json
+{
+  "permissions": {
+    "mode": "ask",
+    "allow": [
+      "shell(npm test)",
+      "shell(git status*)",
+      "write_file(src/**)",
+      "web_fetch(*.example.com)"
+    ],
+    "deny": ["shell(git push*)", "read_file(.env*)"]
+  }
+}
+```
+
+A rule is either a tool name (`web_fetch`) — matching every call of that tool — or
+`tool(pattern)`. The tool part may contain `*` (for example `mcp__github__*`). What the pattern is
+matched against depends on the tool:
+
+| Tool                                                               | Pattern matches                          | Pattern style                                      | Examples                                                            |
+| ------------------------------------------------------------------ | ---------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
+| `shell`                                                            | the command                              | `*` matches anything; the whole command must match | `shell(npm test)`, `shell(npm run *)`, `shell(git status*)`         |
+| `write_file`, `edit_file`, `read_file`, `list_dir`, `glob`, `grep` | the path, relative to the workspace root | glob (`*`, `**`, `{a,b}`; dotfiles included)       | `write_file(src/**)`, `edit_file(**/*.test.ts)`, `read_file(.env*)` |
+| `web_fetch`                                                        | the URL’s host name                      | `*` wildcard                                       | `web_fetch(docs.github.com)`, `web_fetch(*.example.com)`            |
+| `shell_kill`                                                       | `kill <process id>`                      | `*` wildcard                                       | `shell_kill(kill *)`                                                |
+| MCP tools (`mcp__<server>__<tool>`)                                | the tool’s original name                 | `*` wildcard                                       | `mcp__github__*`, `mcp__github__create_issue`                       |
+
+Notes:
+
+- `shell(npm test)` matches exactly `npm test`, not `npm test -- --watch`. Use `shell(npm test*)` to
+  allow arguments.
+- `web_fetch(*.example.com)` matches `docs.example.com` but not `example.com` itself — add
+  `web_fetch(example.com)` too if you need it.
+- A rule with a pattern never matches a call that has nothing to match against.
+
+## Compound shell commands
+
+Shell commands are split into segments at `&&`, `||`, `;`, `|`, `&` and newlines (quoted text is
+respected). Then:
+
+- **Allow:** the command runs without asking only if **every segment** matches an allow rule, or the
+  whole command matches one. With `shell(npm test)` allowed, `npm test && npm install left-pad`
+  still asks, because `npm install left-pad` isn’t allowed.
+- **Deny:** the command is blocked if **any segment** matches a deny rule. With `shell(git push*)`
+  denied, `npm test && git push` is blocked.
+- Commands containing command substitution (`$(…)` or backticks) or process substitution (`<(…)`,
+  `>(…)`) are never auto-approved by a pattern — only an exact whole-command rule matches them.
+
+## Dangerous commands always ask
+
+Some commands are flagged as dangerous and **always** require approval, even in `full-auto` mode
+and even if an allow rule matches. The prompt shows why. Nexcode detects, among others:
+
+- forced or recursive deletes (`rm -rf`, `rm -rf /`, `~`, `*`; PowerShell
+  `Remove-Item -Recurse -Force`; `rd /s`, `del /s`)
+- commands run with elevated privileges (`sudo`, `doas`)
+- formatting or partitioning disks (`mkfs`, `fdisk`, `diskutil erase`, `format C:`), writing to
+  devices (`dd of=/dev/…`)
+- piping a downloaded script into a shell (`curl … | sh`)
+- `chmod 777` on system paths, `chown -R` on `/`
+- `git push --force`, `git reset --hard`, `git clean -f`
+- shutting down or rebooting, `killall`, `pkill -9`
+- publishing packages (`npm publish`, `pnpm publish`, `yarn publish`)
+- fork bombs
+
+A deny rule still wins: a dangerous command that matches a deny rule is blocked without asking.
+
+## “Always allow”
+
+Choosing **always allow** adds a rule for the rest of the session and **persists it to the
+project’s `.nexcode/settings.json`** under `permissions.allow`, so it applies next time too. The rule
+Nexcode saves is:
+
+- for shell commands: the exact command, e.g. `shell(npm run lint)`
+- for web fetches: the host, e.g. `web_fetch(registry.npmjs.org)`
+- for other tools: the tool name, e.g. `write_file` (which allows all writes) — edit the file to
+  narrow it to a pattern like `write_file(src/**)` if you prefer
+
+Run `/permissions` to see the active mode and rules.
+
+## Files outside the workspace
+
+File tools only work inside the folder you started Nexcode in (symlinks and `..` that escape it are
+rejected). To give access to other folders, add absolute paths to
+`permissions.additionalDirectories`.
+
+## Non-interactive runs
+
+With `nexcode -p`, Nexcode asks on the terminal (`[y]es / [a]lways / [N]o`) when one is attached.
+Without a terminal — or with `--json` — any call that would need approval is **denied**. Use
+`--mode auto-edit`, `--mode full-auto` or allow rules to cover what the task needs.

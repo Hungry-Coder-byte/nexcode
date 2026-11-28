@@ -1,0 +1,114 @@
+# Troubleshooting
+
+## Offline or can’t reach the provider
+
+**Symptom:** errors such as “fetch failed”, “network error” or “Could not reach …”.
+
+- Check your internet connection, VPN and proxy settings.
+- For OpenAI-compatible servers, check the base URL: `<base URL>/models` should respond, e.g.
+  `curl http://localhost:1234/v1/models`.
+- To keep working without a connection, switch to a local model with
+  [Ollama](/docs/providers/ollama) — `/provider` → Ollama.
+
+## Ollama is not running
+
+**Symptom:** “Ollama is not running at http://localhost:11434. Start it with "ollama serve" or open
+the Ollama app.”
+
+Start Ollama:
+
+```bash
+ollama serve
+```
+
+or open the Ollama desktop app. If Ollama runs on a different address or machine, set
+`providers.ollama.baseUrl` (see [Ollama](/docs/providers/ollama#ollama-on-another-machine)).
+
+## Model not found
+
+**Symptom:** “Model "…" is not installed in Ollama. Run "ollama pull …"” or “Model "…" was not
+found”.
+
+- **Ollama:** download the model first, then select it with `/model`:
+
+  ```bash
+  ollama pull <model>
+  ```
+
+- **Hosted providers:** the model id may be misspelled, retired, or unavailable to your account or
+  region. Pick one from `/model`, which lists what your key can access, and update `defaultModel`
+  if it points to a removed model.
+
+## Invalid API key
+
+**Symptom:** “Authentication failed (401). Check your API key.” or validation fails during
+`nexcode login`.
+
+- Re-enter the key: `nexcode login <provider>` or `/login` in a session.
+- Make sure the key belongs to the provider you selected (an OpenAI key won’t work for OpenRouter).
+- Check that the key hasn’t been revoked and that billing is set up on the provider’s console.
+
+## Rate limits
+
+**Symptom:** “Rate limited by the provider.”
+
+Nexcode retries rate-limited and temporarily failing requests automatically — up to 4 times with
+exponential backoff, honouring the provider’s `Retry-After` header (waiting at most 2 minutes). If
+it still fails:
+
+- wait a minute and send the message again,
+- check your plan’s rate limits and usage on the provider’s console, or
+- switch to a smaller model or another provider with `/model` / `/provider`.
+
+## The conversation is too long
+
+**Symptom:** “The conversation is too long for this model.”
+
+Nexcode compacts the conversation automatically when it nears the model’s context window. Run
+`/compact` to summarize older messages now, or `/clear` to start a fresh session. For Ollama, raise
+`providers.ollama.contextLength` if your hardware allows.
+
+## Linux keychain (Secret Service)
+
+**Symptom:** “Could not store the API key in the OS keychain … make sure a Secret Service provider
+such as gnome-keyring is running.”
+
+Nexcode stores keys through the freedesktop Secret Service API. Desktop environments like GNOME
+and KDE provide it out of the box; minimal window managers, WSL and headless servers often don’t.
+
+- Install a provider, e.g. `sudo apt install gnome-keyring` (or use KWallet on KDE).
+- Make sure it runs in your session and the default keyring is unlocked — for example by
+  logging in through a display manager that unlocks it, or starting `gnome-keyring-daemon`.
+- On headless machines, consider a local model through Ollama, which needs no key.
+
+## macOS says Nexcode “can’t be opened”
+
+Use **System Settings → Privacy & Security → Open Anyway**, or run
+`xattr -dr com.apple.quarantine /Applications/Nexcode.app`. See [Install](/docs/install#macos).
+
+## Windows SmartScreen blocks the installer
+
+Click **More info → Run anyway**. See [Install](/docs/install#windows).
+
+## An action was denied in a script
+
+In `nexcode -p` runs without a terminal, anything that needs approval is denied. Use
+`--mode auto-edit` or `--mode full-auto`, or add allow rules. See
+[Permissions](/docs/permissions#non-interactive-runs).
+
+## “Path is outside the workspace”
+
+File tools only work inside the folder Nexcode started in. Start Nexcode in the right folder (or
+pass `--cwd`), or add the directory to `permissions.additionalDirectories`.
+
+## Invalid settings
+
+**Symptom:** “Invalid settings in …/settings.json: …”.
+
+The message names the file and the problem. Open the file and fix it — a trailing comma or a
+misspelled value such as `"mode": "auto"` (instead of `"auto-edit"`) are common causes.
+
+## Still stuck?
+
+Check the [CLI reference](/docs/cli) and [settings reference](/docs/settings), or report the issue
+with the exact error message and your OS, Nexcode version (`nexcode --version`) and provider.

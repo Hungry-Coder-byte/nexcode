@@ -1,0 +1,105 @@
+# Install
+
+Nexcode is available as a desktop app for macOS, Windows and Linux, and as the `nexcode`
+command-line tool. Get the installers from the [Download](/download) page.
+
+## macOS
+
+1. Download the `.dmg` for your Mac: **arm64** for Apple silicon (M-series) or **x64** for Intel.
+   The download page picks the right one automatically.
+2. Open the `.dmg` and drag **Nexcode** into **Applications**.
+3. Launch Nexcode from Applications or Spotlight.
+
+### “Nexcode can’t be opened” (Gatekeeper)
+
+Builds that aren’t signed and notarized with an Apple Developer ID are blocked by Gatekeeper the
+first time you open them. To allow Nexcode:
+
+1. Try to open Nexcode once, then dismiss the warning.
+2. Open **System Settings → Privacy & Security**.
+3. Scroll to the **Security** section, find the message about Nexcode and click **Open Anyway**.
+4. Confirm with your password or Touch ID, then click **Open**.
+
+Alternatively, remove the quarantine attribute that macOS adds to downloaded files:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Nexcode.app
+```
+
+<Callout type="warning">
+  Only do this for an app you downloaded from the official release page. The quarantine flag is how
+  macOS checks downloaded apps before they first run.
+</Callout>
+
+## Windows
+
+1. Download the Windows installer (`.exe`) — x64, or ARM64 for Windows on Arm devices when
+   available.
+2. Run it and follow the prompts.
+
+### “Windows protected your PC” (SmartScreen)
+
+Microsoft Defender SmartScreen warns about installers that haven’t yet built up a reputation or
+aren’t code-signed. To continue:
+
+1. Click **More info** in the SmartScreen dialog.
+2. Check that the file name is the Nexcode installer you downloaded.
+3. Click **Run anyway**.
+
+## Linux
+
+Nexcode is published as an **AppImage**, which runs on most distributions, and a **`.deb`** package
+for Debian, Ubuntu and derivatives.
+
+### AppImage
+
+Make the file executable and run it:
+
+```bash
+chmod +x Nexcode-*.AppImage
+./Nexcode-*.AppImage
+```
+
+AppImages need FUSE 2. On Ubuntu 22.04 and newer, install it if the AppImage doesn’t start:
+
+```bash
+sudo apt install libfuse2      # Ubuntu 22.04
+sudo apt install libfuse2t64   # Ubuntu 24.04 and newer
+```
+
+### Debian / Ubuntu (.deb)
+
+Install the package with `apt`, which also pulls in its dependencies:
+
+```bash
+sudo apt install ./<downloaded-file>.deb
+```
+
+### Keychain on Linux
+
+Nexcode stores API keys in the Secret Service — the standard keyring on Linux desktops, provided by
+GNOME Keyring or KWallet. Most desktop environments run one already. On minimal or headless setups,
+install and start one (for example `gnome-keyring`) before saving a key; otherwise saving fails with
+a message asking you to start a Secret Service provider. See
+[Troubleshooting](/docs/troubleshooting#linux-keychain-secret-service).
+
+## CLI (all platforms)
+
+The CLI needs **Node.js 22.12 or newer**. Install it globally from npm:
+
+```bash
+npm i -g nexcode
+nexcode --version
+```
+
+Then run `nexcode` inside a project folder. The first run starts a short setup that helps you pick
+a provider and model — see the [Quickstart](/docs/quickstart).
+
+## Uninstall
+
+- **Desktop:** delete the app (macOS: move it from Applications to the Trash; Windows: **Settings →
+  Apps**; Linux: delete the AppImage or run `sudo apt remove` for the package).
+- **CLI:** `npm uninstall -g nexcode`.
+- **API keys:** run `nexcode logout <provider>` for each provider, or delete the `nexcode` entries in
+  your keychain app.
+- **Settings and sessions:** delete `~/.nexcode` (and `.nexcode` folders inside your projects).

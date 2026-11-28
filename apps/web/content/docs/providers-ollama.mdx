@@ -1,0 +1,64 @@
+# Ollama
+
+Run open models on your own machine with [Ollama](https://ollama.com). Nothing leaves your
+computer and no API key is needed — Nexcode works fully offline with a local model.
+
+## Set up Ollama
+
+1. Install Ollama from [ollama.com/download](https://ollama.com/download).
+2. Start it — open the Ollama app, or run:
+
+   ```bash
+   ollama serve
+   ```
+
+3. Pull a model that supports tool calling, for example a recent coding model:
+
+   ```bash
+   ollama pull <model>
+   ollama list    # shows the models you have
+   ```
+
+## Connect
+
+Run `nexcode` in your project. If Ollama is running at its default address
+(`http://localhost:11434`), the setup wizard detects it and preselects it; pick one of your pulled
+models and you’re done. Without a default provider configured, Nexcode also falls back to a running
+Ollama automatically.
+
+## Models and tool calling
+
+The model list comes from Ollama’s `/api/tags` endpoint — exactly the models you have pulled. For
+each model Nexcode reads its capabilities (tool support, vision, context length) from Ollama.
+
+- Models with **native tool support** use Ollama’s tool-calling API.
+- For models **without** it, Nexcode switches to a text-based tool protocol: tool calls are written
+  as structured blocks in the model’s output and parsed by Nexcode. Results depend on the model’s
+  ability to follow the format.
+
+## Context length
+
+Ollama’s own default context window is small, so Nexcode requests a larger one: the model’s
+maximum or 32,768 tokens, whichever is smaller. Override it per machine:
+
+```bash
+nexcode config set providers.ollama.contextLength 65536
+```
+
+Larger contexts use more memory (RAM or VRAM).
+
+## Ollama on another machine
+
+Point Nexcode at a different address with `baseUrl`:
+
+```bash
+nexcode config set providers.ollama.baseUrl http://192.168.1.20:11434
+```
+
+## Problems?
+
+- **“Ollama is not running at …”** — start it with `ollama serve` or open the Ollama app.
+- **“Model … is not installed in Ollama”** — run `ollama pull <model>`.
+- **“Ollama is running but has no models”** — pull one first.
+
+More in [Troubleshooting](/docs/troubleshooting#ollama-is-not-running).

@@ -1,0 +1,83 @@
+# Quickstart
+
+This guide takes you from a fresh install to your first completed task. It uses the CLI; the
+desktop app follows the same steps in its own interface.
+
+## 1. Pick a provider
+
+You need one of:
+
+- An API key for [Anthropic](/docs/providers/anthropic), [OpenAI](/docs/providers/openai) or
+  [Google Gemini](/docs/providers/gemini), or
+- [Ollama](/docs/providers/ollama) running locally with at least one model pulled (no key needed), or
+- Any [OpenAI-compatible](/docs/providers/openai-compatible) server, such as LM Studio, vLLM,
+  OpenRouter or Groq.
+
+## 2. Run the setup
+
+Open a terminal in your project and start Nexcode:
+
+```bash
+cd path/to/your/project
+nexcode
+```
+
+On the first run, Nexcode starts a setup wizard:
+
+1. **Choose a provider.** If Ollama is running locally, Nexcode detects it and preselects it.
+2. **Enter a base URL** (OpenAI-compatible only).
+3. **Enter your API key.** Nexcode validates it with a real request to the provider before saving,
+   and stores it in your OS keychain — never in a file.
+4. **Choose a model** from the provider’s live model list.
+
+Your choice is saved as `defaultProvider` and `defaultModel` in `~/.nexcode/settings.json`.
+You can store or replace a key later with `nexcode login <provider>` or `/login` inside a session.
+
+## 3. Give it a task
+
+Type what you want done, for example:
+
+```text
+Add input validation to the signup form and a test that covers an invalid email.
+```
+
+Nexcode explores the code, plans with a task list, edits files and runs commands. In the default
+**ask** mode it asks before every edit and command; answer **yes** (once), **always** (adds an
+allow rule) or **no**. Press **Shift+Tab** to cycle the permission mode and **Esc** to interrupt
+the agent. See [Permissions](/docs/permissions).
+
+## Undo a turn
+
+If you don’t like a result, run `/undo` and pick the turn to roll back. Nexcode restores every file
+the agent wrote or edited from that turn onwards, from the checkpoints it took before each change,
+and removes those turns from the conversation.
+
+<Callout type="note">
+  Undo covers changes made through Nexcode’s file tools (`write_file`, `edit_file`). Effects of
+  shell commands — installed packages, generated files, database changes — are not reverted. Keep
+  your project under version control.
+</Callout>
+
+## Resume later
+
+Sessions are saved automatically. Use `/resume` to pick an earlier session in the same folder, or
+start the CLI with `nexcode -r <sessionId>`. `nexcode sessions` lists sessions for the current
+folder.
+
+## Run a one-shot task
+
+For scripts and CI, `-p` runs a single task without the interactive UI. The exit code is `0` on
+success and `1` on failure:
+
+```bash
+nexcode -p "fix the failing unit tests" --mode auto-edit
+```
+
+Without a terminal to ask in, any action that needs approval is denied — choose a mode or add allow
+rules that cover what the task needs.
+
+## Next steps
+
+- Add a [`NEXCODE.md`](/docs/nexcode-md) with your build and test commands.
+- Tune [permission rules](/docs/permissions) such as `shell(npm test)`.
+- Connect [MCP servers](/docs/mcp).

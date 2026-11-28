@@ -1,0 +1,39 @@
+# Nexcode documentation
+
+Nexcode is an AI coding agent that works inside your project. It reads and edits files, searches
+your codebase, runs commands and verifies its work — using the model provider you choose:
+Anthropic, OpenAI, Google Gemini, a local Ollama, or any OpenAI-compatible server.
+
+Nexcode comes in two forms built on the same agent engine:
+
+- **The desktop app** for macOS, Windows and Linux.
+- **The `nexcode` CLI**, with an interactive terminal UI and a one-shot mode for scripts and CI.
+
+## Start here
+
+1. [Install](/docs/install) the desktop app or the CLI.
+2. Follow the [Quickstart](/docs/quickstart) to connect a provider and run your first task.
+3. Pick a [permission mode](/docs/permissions) that matches how much you want to approve.
+
+## How Nexcode works
+
+Each message you send starts a **turn**. During a turn the agent calls tools — `read_file`,
+`list_dir`, `glob`, `grep`, `write_file`, `edit_file`, `shell` (with `shell_output` and
+`shell_kill` for background processes), `web_fetch`, `todo_write` and any tools from your
+[MCP servers](/docs/mcp) — until the task is done. Before a tool that changes
+something runs, Nexcode checks your [permission rules](/docs/permissions) and asks you when
+needed.
+
+- File edits are **checkpointed**, so `/undo` can roll a turn back.
+- Conversations are saved as **sessions** you can resume later.
+- Long conversations are **compacted** automatically: when the context nears the model’s limit,
+  older messages are summarized. You can also run `/compact` yourself.
+- A [`NEXCODE.md`](/docs/nexcode-md) file at your repository root gives the agent project
+  instructions.
+
+## Your data
+
+API keys are stored only in your operating system’s keychain. Your code is sent only to the
+provider you select, and nothing at all leaves your machine when you use a local model through
+[Ollama](/docs/providers/ollama). Telemetry is off by default. See the
+[Privacy Policy](/privacy) for details.
