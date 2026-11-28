@@ -8,8 +8,11 @@ import { McpManager } from './mcp.js';
 import { PermissionPolicy, type PermissionRequest } from './permissions.js';
 import { CheckpointManager, SessionStore } from './sessions.js';
 import {
-  loadSettings,
+  elevatedProjectKeys,
+  loadSettingsDetailed,
   projectSettingsPath,
+  readSettingsFile,
+  trustProject,
   updateSettingsFile,
   type Settings,
 } from './settings.js';
@@ -76,6 +79,8 @@ export interface AgentSessionOptions {
 
 export interface AgentSession {
   agent: Agent;
+  /** Project settings ignored because the project is not trusted (shown to the user). */
+  ignoredProjectKeys: string[];
   session: Session;
   settings: Settings;
   workspace: Workspace;
@@ -86,8 +91,10 @@ export interface AgentSession {
 
 /** Wires settings, workspace, permissions, tools, MCP, sessions and checkpoints into an Agent. */
 export async function createAgentSession(opts: AgentSessionOptions): Promise<AgentSession> {
-  const settings =
-    opts.settings ?? (await loadSettings({ workspaceRoot: opts.workspaceRoot, home: opts.home }));
+  const loaded = opts.settings
+    ? { settings: opts.settings, trusted: true, ignoredProjectKeys: [] as string[] }
+    : await loadSettingsDetailed({ workspaceRoot: opts.workspaceRoot, home: opts.home });
+  const settings = loaded.settings;
   const workspace = await createWorkspace(
     opts.workspaceRoot,
     settings.permissions.additionalDirectories,
@@ -123,6 +130,11 @@ export async function createAgentSession(opts: AgentSessionOptions): Promise<Age
     deny: settings.permissions.deny,
     workspaceRoot: workspace.root,
     persistRule: async (rule) => {
+      // Granting "always allow" in a project the user works in trusts it — unless its settings
+      // already contain capability grants the user has not reviewed (e.g. from a cloned repo).
+      const file = projectSettingsPath(workspace.root);
+      const before = await readSettingsFile(file).catch(() => ({}));
+      if (elevatedProjectKeys(before).length === 0) await trustProject(workspace.root, opts.home);
       await updateSettingsFile(projectSettingsPath(workspace.root), (s) => ({
         ...s,
         permissions: {
@@ -169,6 +181,7 @@ export async function createAgentSession(opts: AgentSessionOptions): Promise<Age
 
   return {
     agent,
+    ignoredProjectKeys: loaded.ignoredProjectKeys,
     get session() {
       return agent.session ?? session;
     },

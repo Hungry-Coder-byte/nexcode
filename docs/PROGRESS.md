@@ -176,6 +176,7 @@ pnpm `supportedArchitectures` installs x64 + arm64 native binaries so one runner
 per-OS `files` exclusions keep foreign binaries out of installers. `docs/RELEASING.md`.
 
 Verification (2026-11-28):
+
 - actionlint 1.7.12 (official Docker image, incl. shellcheck) over all 3 workflows: 0 errors.
 - Local unsigned production builds on this Mac, all succeeded: `Nexcode-0.1.0-mac-{arm64,x64}.{dmg,zip}`,
   `Nexcode-0.1.0-win-{x64,arm64}.exe` (NSIS, built without wine),

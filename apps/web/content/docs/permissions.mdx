@@ -118,6 +118,25 @@ Nexcode saves is:
 
 Run `/permissions` to see the active mode and rules.
 
+## Project trust
+
+A repository you clone can contain its own `.nexcode/settings.json`. Settings in that file that would
+**grant** capabilities — `permissions.allow`, a `permissions.mode` other than `ask`,
+`permissions.additionalDirectories`, `mcpServers` (which start local commands) and `providers`
+(which could redirect your API key to another server) — are ignored until you trust the project.
+Deny rules and harmless options (such as `maxTurns`) always apply.
+
+Nexcode tells you when something was ignored. Review the file, then trust the folder:
+
+```bash
+nexcode trust
+```
+
+In the desktop app, use **Trust project** on the notification. Trusted folders are listed in
+`trustedProjects` in your global `~/.nexcode/settings.json`; a project file cannot trust itself.
+Choosing **Always allow** in a project whose settings contain no such grants trusts it
+automatically, so the rule you just approved keeps working.
+
 ## Files outside the workspace
 
 File tools only work inside the folder you started Nexcode in (symlinks and `..` that escape it are

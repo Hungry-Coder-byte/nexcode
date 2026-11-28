@@ -5,6 +5,7 @@
 @theme {
   --color-brand-500: #6366f1;
   --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
   --color-accent-500: #06b6d4;
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -89,7 +90,7 @@ body {
   font-size: 1.15em;
 }
 .prose-chat a {
-  color: var(--color-brand-500);
+  color: var(--color-brand-600);
   text-decoration: underline;
 }
 .prose-chat :not(pre) > code {

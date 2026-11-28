@@ -65,6 +65,11 @@ export async function runOneShot(opts: OneShotOptions): Promise<number> {
     },
   });
 
+  if (session.ignoredProjectKeys.length) {
+    process.stderr.write(
+      `${chalk.yellow('warning')} .nexcode/settings.json sets ${session.ignoredProjectKeys.join(', ')}; ignored until you run "nexcode trust" in this folder.\n`,
+    );
+  }
   const ac = new AbortController();
   const onSigint = (): void => ac.abort();
   process.once('SIGINT', onSigint);

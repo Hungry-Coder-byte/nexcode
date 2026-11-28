@@ -90,7 +90,7 @@ export function ProviderCard({ p, onConfigured }: { p: ProviderState; onConfigur
               {ollama === undefined ? (
                 <span className="text-[var(--fg-muted)]">Checking for Ollama…</span>
               ) : ollama.running ? (
-                <span className="text-emerald-600 dark:text-emerald-400">
+                <span className="text-emerald-700 dark:text-emerald-400">
                   Detected — {String(ollama.models.length)} local model
                   {ollama.models.length === 1 ? '' : 's'}
                   {ollama.models.length
@@ -101,7 +101,7 @@ export function ProviderCard({ p, onConfigured }: { p: ProviderState; onConfigur
                     : ' (run "ollama pull <model>")'}
                 </span>
               ) : (
-                <span className="text-amber-600 dark:text-amber-400">
+                <span className="text-amber-700 dark:text-amber-400">
                   Not running. Start it with “ollama serve” or the Ollama app.
                 </span>
               )}
@@ -125,7 +125,7 @@ export function ProviderCard({ p, onConfigured }: { p: ProviderState; onConfigur
               <Label htmlFor={`${p.id}-key`}>
                 API key{' '}
                 {p.keyStored && (
-                  <span className="text-emerald-600 dark:text-emerald-400">
+                  <span className="text-emerald-700 dark:text-emerald-400">
                     · stored in keychain
                   </span>
                 )}

@@ -57,11 +57,12 @@ Resume one with `nexcode -r <id>` or `/resume` inside the UI. Sessions are store
 
 ## Providers and keys
 
-| Command                     | Description                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------ |
-| `nexcode login <provider>`  | Prompt for an API key, validate it with a live API call, store it in the OS keychain.      |
-| `nexcode logout <provider>` | Remove a stored API key.                                                                   |
-| `nexcode providers`         | List all providers, whether each is available or coming soon, and whether a key is stored. |
+| Command                     | Description                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `nexcode login <provider>`  | Prompt for an API key, validate it with a live API call, store it in the OS keychain.                      |
+| `nexcode logout <provider>` | Remove a stored API key.                                                                                   |
+| `nexcode trust [dir]`       | Trust a project so its `.nexcode/settings.json` may grant permissions, MCP servers and provider endpoints. |
+| `nexcode providers`         | List all providers, whether each is available or coming soon, and whether a key is stored.                 |
 
 ## Settings
 

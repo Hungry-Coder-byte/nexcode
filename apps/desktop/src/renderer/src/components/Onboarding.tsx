@@ -62,7 +62,7 @@ export function Onboarding() {
               key={s}
               className={
                 step === s
-                  ? 'font-semibold text-[var(--color-brand-500)]'
+                  ? 'font-semibold text-[var(--color-brand-600)] dark:text-indigo-300'
                   : 'text-[var(--fg-muted)]'
               }
             >
@@ -138,7 +138,7 @@ export function Onboarding() {
                 </select>
               )}
               {!loadingModels && models.length === 0 && (
-                <p className="mt-1 text-xs text-amber-600">
+                <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
                   No models available for this provider.
                 </p>
               )}

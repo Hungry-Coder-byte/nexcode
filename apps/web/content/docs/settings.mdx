@@ -21,6 +21,9 @@ locations and `nexcode config list` shows the merged result for the current fold
 
 Invalid JSON or values that don’t match the schema are reported with the file name and the reason.
 
+Capability-granting project settings only apply to trusted projects — see
+[Project trust](/docs/permissions#project-trust).
+
 ## Example
 
 ```json
@@ -102,3 +105,9 @@ Background processes started by the agent are not subject to it.
 ### shortcuts
 
 `object` (string → string), default `{}` — custom keyboard shortcut bindings.
+
+### trustedProjects
+
+`string[]`, default `[]` — absolute project folders whose `.nexcode/settings.json` may grant
+permissions, MCP servers and provider endpoints. Read from the global file only. Managed with
+`nexcode trust` or the desktop app's **Trust project** action.

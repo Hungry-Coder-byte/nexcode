@@ -310,6 +310,7 @@ export async function init(): Promise<void> {
 async function reloadSession(id: string, keepLive = false): Promise<void> {
   const v = await guard(api().sessions.open(id));
   if (!v) return;
+  warnUntrusted(v);
   setState((st) => {
     const prev = st.states[id];
     const next = toSessionState(v);
@@ -325,6 +326,26 @@ async function reloadSession(id: string, keepLive = false): Promise<void> {
     }
     return { states: { ...st.states, [id]: next } };
   });
+}
+
+const warnedProjects = new Set<string>();
+
+function warnUntrusted(v: SessionView): void {
+  if (!v.ignoredProjectKeys.length || warnedProjects.has(v.session.cwd)) return;
+  warnedProjects.add(v.session.cwd);
+  toast.warning(
+    `This project's .nexcode/settings.json sets ${v.ignoredProjectKeys.join(', ')}. It is ignored until you trust the project.`,
+    {
+      duration: 20_000,
+      action: {
+        label: 'Trust project',
+        onClick: () =>
+          void guard(api().projects.trust(v.session.cwd)).then(() =>
+            toast.success('Project trusted. New sessions will use its settings.'),
+          ),
+      },
+    },
+  );
 }
 
 export async function openSession(id: string): Promise<void> {

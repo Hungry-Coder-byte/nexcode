@@ -49,6 +49,7 @@ describe('store event reducer', () => {
     },
     mcp: [],
     turns: [],
+    ignoredProjectKeys: [],
   };
   beforeAll(() => {
     vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 0));

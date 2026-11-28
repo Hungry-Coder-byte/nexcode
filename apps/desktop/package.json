@@ -3,7 +3,7 @@
   "productName": "Nexcode",
   "version": "0.1.0",
   "private": true,
-  "description": "Nexcode desktop \u2014 a multi-provider AI coding agent",
+  "description": "Nexcode desktop — a multi-provider AI coding agent",
   "license": "MIT",
   "author": "Nexcode",
   "type": "module",
@@ -44,6 +44,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
+    "axe-core": "^4.14.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "electron": "^45.5.0",
@@ -68,15 +69,15 @@
   "optionalDependencies": {
     "@napi-rs/keyring-darwin-arm64": "2.1.2",
     "@napi-rs/keyring-darwin-x64": "2.1.2",
-    "@napi-rs/keyring-win32-x64-msvc": "2.1.2",
-    "@napi-rs/keyring-win32-arm64-msvc": "2.1.2",
-    "@napi-rs/keyring-linux-x64-gnu": "2.1.2",
     "@napi-rs/keyring-linux-arm64-gnu": "2.1.2",
+    "@napi-rs/keyring-linux-x64-gnu": "2.1.2",
+    "@napi-rs/keyring-win32-arm64-msvc": "2.1.2",
+    "@napi-rs/keyring-win32-x64-msvc": "2.1.2",
     "@vscode/ripgrep-darwin-arm64": "1.18.0",
     "@vscode/ripgrep-darwin-x64": "1.18.0",
-    "@vscode/ripgrep-win32-x64": "1.18.0",
-    "@vscode/ripgrep-win32-arm64": "1.18.0",
+    "@vscode/ripgrep-linux-arm64": "1.18.0",
     "@vscode/ripgrep-linux-x64": "1.18.0",
-    "@vscode/ripgrep-linux-arm64": "1.18.0"
+    "@vscode/ripgrep-win32-arm64": "1.18.0",
+    "@vscode/ripgrep-win32-x64": "1.18.0"
   }
 }

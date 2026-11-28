@@ -46,6 +46,7 @@ const api: NexcodeApi = {
     list: invoke('projects:list'),
     pick: invoke('projects:pick'),
     remove: invoke('projects:remove'),
+    trust: invoke('projects:trust'),
   },
   sessions: {
     list: invoke('sessions:list'),

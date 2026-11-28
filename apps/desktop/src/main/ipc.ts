@@ -21,6 +21,7 @@ import {
   resolveInWorkspace,
   resolveProviderConfig,
   SettingsSchema,
+  trustProject,
   updateSettingsFile,
   type SettingsInput,
 } from '@nexcode/core';
@@ -235,6 +236,10 @@ export function registerIpc(deps: {
     return addProject(dir);
   });
   handle('projects:remove', z.tuple([z.string().min(1)]), (p) => removeProject(p));
+  handle('projects:trust', z.tuple([z.string().min(1)]), async (p) => {
+    if (!(await listProjects()).some((x) => x.path === p)) throw new Error('Unknown project.');
+    await trustProject(p, homeDir());
+  });
 
   // ---- sessions ----
   handle(

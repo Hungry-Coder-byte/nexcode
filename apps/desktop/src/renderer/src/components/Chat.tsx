@@ -119,7 +119,9 @@ function ToolCard({
         <span className="min-w-0 flex-1 truncate">{description}</span>
         {display?.kind === 'diff' && (
           <span className="shrink-0 font-mono text-[11px]">
-            <span className="text-emerald-600">+{String(display.additions)}</span>{' '}
+            <span className="text-emerald-700 dark:text-emerald-400">
+              +{String(display.additions)}
+            </span>{' '}
             <span className="text-red-600">-{String(display.deletions)}</span>
           </span>
         )}
@@ -297,7 +299,9 @@ function ModelPicker({ s }: { s: SessionState }) {
               <DropdownMenuSubTrigger>
                 {p.displayName}
                 {p.requiresApiKey && !p.keyStored && (
-                  <span className="ml-auto text-[10px] text-amber-600">no key</span>
+                  <span className="ml-auto text-[10px] text-amber-700 dark:text-amber-400">
+                    no key
+                  </span>
                 )}
                 <ChevronRight
                   size={12}
@@ -555,7 +559,7 @@ export function Chat({ s }: { s: SessionState }) {
         <span className="truncate text-xs text-[var(--fg-muted)]">{s.cwd}</span>
         {s.mcp.some((m) => m.state === 'error') && (
           <span
-            className="flex items-center gap-1 text-xs text-amber-600"
+            className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"
             title={s.mcp
               .filter((m) => m.state === 'error')
               .map((m) => `${m.name}: ${m.error ?? ''}`)

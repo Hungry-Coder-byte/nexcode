@@ -5,7 +5,7 @@ export default defineConfig({
   ssr: { resolve: { conditions: ['nexcode-source'] } },
   test: {
     include: ['src/**/*.test.ts'],
-    exclude: ['src/**/*.live.test.ts'],
+    exclude: ['src/**/*.live.test.ts', 'src/**/*.perf.test.ts'],
     environment: 'node',
     passWithNoTests: true,
   },

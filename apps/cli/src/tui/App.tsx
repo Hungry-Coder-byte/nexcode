@@ -179,6 +179,10 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
         setPermMode(s.agent.permissions.mode);
         setUsage(s.agent.totalUsage);
         setTodos([]);
+        if (s.ignoredProjectKeys.length)
+          fail(
+            `This project's .nexcode/settings.json sets ${s.ignoredProjectKeys.join(', ')} — ignored because the project is not trusted. Review the file, then run "nexcode trust" to apply it.`,
+          );
         const failed = s.mcp.status().filter((m) => m.state === 'error');
         for (const m of failed)
           fail(`MCP server "${m.name}" failed: ${m.error ?? 'unknown error'}`);

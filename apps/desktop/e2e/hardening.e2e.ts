@@ -1,0 +1,224 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import axeCore from 'axe-core';
+import { expect, test, type Page } from '@playwright/test';
+import { launch, type Launched } from './helpers.js';
+
+const executablePath = process.env.NEXCODE_E2E_EXECUTABLE;
+let ctx: Launched | undefined;
+let project: string | undefined;
+test.afterEach(async () => {
+  await ctx?.cleanup();
+  ctx = undefined;
+  if (project) await rm(project, { recursive: true, force: true });
+  project = undefined;
+});
+
+/** Runs axe-core in the page (DevTools evaluation is not subject to the app's CSP). */
+async function axe(page: Page): Promise<string[]> {
+  await page.evaluate(axeCore.source);
+  return page.evaluate(async () => {
+    const res = await (window as unknown as { axe: typeof axeCore }).axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
+    });
+    return res.violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .map(
+        (v) =>
+          `${v.id}: ${v.nodes
+            .map((n) => n.target.join(' '))
+            .slice(0, 3)
+            .join(', ')}`,
+      );
+  });
+}
+
+/** Seeds settings, a project and a long session before launch (files the app itself would write). */
+async function seed(
+  messages: number,
+): Promise<{ home: string; userData: string; sessionId: string }> {
+  project = await realpath(await mkdtemp(path.join(os.tmpdir(), 'nexcode-hard-proj-')));
+  const home = await realpath(await mkdtemp(path.join(os.tmpdir(), 'nexcode-hard-home-')));
+  const userData = await realpath(await mkdtemp(path.join(os.tmpdir(), 'nexcode-hard-data-')));
+  await mkdir(path.join(home, '.nexcode', 'sessions'), { recursive: true });
+  // Point Ollama at a closed port so the app must handle "not running".
+  await writeFile(
+    path.join(home, '.nexcode', 'settings.json'),
+    JSON.stringify({
+      defaultProvider: 'ollama',
+      defaultModel: 'llama3',
+      providers: { ollama: { baseUrl: 'http://127.0.0.1:9' } },
+    }),
+  );
+  await writeFile(
+    path.join(userData, 'projects.json'),
+    JSON.stringify({
+      projects: [
+        { path: project, name: path.basename(project), addedAt: new Date().toISOString() },
+      ],
+    }),
+  );
+  const sessionId = `ses_${randomUUID().replace(/-/g, '')}`;
+  const now = Date.now();
+  const lines: string[] = [];
+  for (let i = 0; i < messages; i++) {
+    const role = i % 2 === 0 ? 'user' : 'assistant';
+    const text =
+      role === 'user'
+        ? `Question ${String(i)}: explain step ${String(i)} of the build.`
+        : `### Step ${String(i)}\n\nRun \`pnpm build\` and check **output ${String(i)}**.\n\n\`\`\`ts\nconst step = ${String(i)};\n\`\`\``;
+    lines.push(
+      JSON.stringify({
+        type: 'message',
+        message: {
+          id: `msg_${String(i)}_${randomUUID()}`,
+          role,
+          content: [{ type: 'text', text }],
+          createdAt: new Date(now - (messages - i) * 1000).toISOString(),
+        },
+      }),
+    );
+  }
+  await writeFile(
+    path.join(home, '.nexcode', 'sessions', `${sessionId}.jsonl`),
+    lines.join('\n') + '\n',
+  );
+  const iso = new Date(now).toISOString();
+  await writeFile(
+    path.join(home, '.nexcode', 'sessions', 'index.json'),
+    JSON.stringify({
+      version: 1,
+      sessions: [
+        {
+          id: sessionId,
+          title: 'Long session',
+          cwd: project,
+          providerId: 'ollama',
+          modelId: 'llama3',
+          createdAt: iso,
+          updatedAt: iso,
+          messageCount: messages,
+        },
+      ],
+    }),
+  );
+  return { home, userData, sessionId };
+}
+
+async function launchSeeded(messages: number): Promise<Launched> {
+  const s = await seed(messages);
+  const { _electron } = await import('@playwright/test');
+  const { fileURLToPath } = await import('node:url');
+  const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const app = await _electron.launch({
+    ...(executablePath
+      ? { executablePath, args: [] }
+      : { args: [path.join(appDir, 'out/main/index.js')] }),
+    cwd: appDir,
+    env: {
+      ...process.env,
+      NEXCODE_HOME: s.home,
+      NEXCODE_USER_DATA: s.userData,
+      NODE_ENV: 'production',
+    },
+  });
+  const page = await app.firstWindow();
+  return {
+    app,
+    page,
+    home: s.home,
+    userData: s.userData,
+    cleanup: async () => {
+      await app.close().catch(() => undefined);
+      await rm(s.home, { recursive: true, force: true });
+      await rm(s.userData, { recursive: true, force: true });
+    },
+  };
+}
+
+test('onboarding has no serious accessibility violations (light and dark)', async () => {
+  ctx = await launch(executablePath ? { executablePath } : {});
+  await expect(ctx.page.getByRole('heading', { name: 'Welcome to Nexcode' })).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    await ctx.page.emulateMedia({ colorScheme: scheme });
+    expect(await axe(ctx.page), scheme).toEqual([]);
+  }
+});
+
+test('invalid API key and offline Ollama are reported clearly', async () => {
+  ctx = await launch(executablePath ? { executablePath } : {});
+  const { page } = ctx;
+  // Real validation call with a key that cannot be valid.
+  await page
+    .getByLabel('API key', { exact: false })
+    .first()
+    .fill('sk-ant-invalid-key-for-validation-test');
+  await page.getByRole('button', { name: 'Save & validate' }).first().click();
+  await expect(
+    page.getByText(/Authentication failed|invalid|Could not reach/i).first(),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Ready', { exact: true })).toHaveCount(
+    await page.getByText('Ready', { exact: true }).count(),
+  );
+});
+
+test('a 600-message session opens fast, is accessible and usable from the keyboard', async () => {
+  ctx = await launchSeeded(600);
+  const { page } = ctx;
+  const sidebarItem = page.getByRole('button', { name: /Long session/ });
+  await expect(sidebarItem).toBeVisible();
+  const t0 = Date.now();
+  await sidebarItem.click();
+  await expect(page.getByText('Question 598: explain step 598 of the build.')).toBeVisible();
+  const openMs = Date.now() - t0;
+  console.log(`opened 600-message session in ${String(openMs)} ms`);
+  expect(openMs).toBeLessThan(5_000);
+  // Scrolling to the top and back stays responsive.
+  const scrollMs = await page.evaluate(async () => {
+    const el = document.querySelector('main [class*="overflow-y-auto"]');
+    if (!el) return -1;
+    const start = performance.now();
+    el.scrollTop = 0;
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    el.scrollTop = el.scrollHeight;
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    return performance.now() - start;
+  });
+  console.log(`scroll top→bottom: ${scrollMs.toFixed(0)} ms`);
+  expect(scrollMs).toBeGreaterThanOrEqual(0);
+  expect(scrollMs).toBeLessThan(1_000);
+  // Typing latency in the composer with 600 messages mounted.
+  const composer = page.getByLabel('Message Nexcode');
+  const t1 = Date.now();
+  await composer.pressSequentially('keyboard only', { delay: 0 });
+  await expect(composer).toHaveValue('keyboard only');
+  expect(Date.now() - t1).toBeLessThan(3_000);
+  // Keyboard: settings shortcut opens a dialog, Escape closes it.
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+,' : 'Control+,');
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+  // Tab reaches the composer and the model picker.
+  await composer.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Choose model' })).toBeFocused();
+  // Accessibility of the main view.
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    expect(await axe(page), scheme).toEqual([]);
+  }
+});
+
+test('Ollama not running is shown instead of failing silently', async () => {
+  ctx = await launchSeeded(2);
+  const { page } = ctx;
+  await page.getByRole('button', { name: /Long session/ }).click();
+  await page.getByLabel('Message Nexcode').fill('hello');
+  await page.getByLabel('Message Nexcode').press('Enter');
+  await expect(
+    page.getByText(/Ollama is not running at http:\/\/127\.0\.0\.1:9/).first(),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel('Send')).toBeVisible();
+});

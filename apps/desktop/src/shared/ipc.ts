@@ -58,6 +58,8 @@ export interface SessionView {
   model: ModelInfo;
   mcp: McpServerStatus[];
   turns: { turnId: string; text: string; createdAt: string }[];
+  /** Project settings ignored because the project is not trusted. */
+  ignoredProjectKeys: string[];
 }
 
 export interface ChangedFile {
@@ -120,6 +122,7 @@ export interface NexcodeApi {
     list(): Promise<Project[]>;
     pick(): Promise<Project | undefined>;
     remove(path: string): Promise<void>;
+    trust(path: string): Promise<void>;
   };
   sessions: {
     list(filter?: { cwd?: string; query?: string }): Promise<Session[]>;

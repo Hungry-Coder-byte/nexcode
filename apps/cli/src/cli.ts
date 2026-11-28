@@ -9,6 +9,7 @@ import {
   projectSettingsPath,
   readSettingsFile,
   SessionStore,
+  trustProject,
   updateSettingsFile,
 } from '@nexcode/core';
 import { getProvider, listProviders } from '@nexcode/providers';
@@ -231,6 +232,17 @@ program
     process.stdout.write(
       `${chalk.green('✓')} Removed the ${getProvider(providerId).displayName} key.\n`,
     );
+  });
+
+program
+  .command('trust [dir]')
+  .description(
+    'trust a project so its .nexcode/settings.json may grant permissions, MCP servers and provider endpoints',
+  )
+  .action(async (dir?: string) => {
+    const root = path.resolve(dir ?? process.cwd());
+    await trustProject(root, cliEnv().home);
+    process.stdout.write(`${chalk.green('✓')} Trusted ${root}\n`);
   });
 
 program

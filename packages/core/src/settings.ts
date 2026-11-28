@@ -57,6 +57,11 @@ export const SettingsSchema = z.object({
   /** Telemetry is off by default and Nexcode ships no telemetry endpoint. */
   telemetry: z.boolean().default(false),
   shortcuts: z.record(z.string(), z.string()).default({}),
+  /**
+   * Absolute project roots whose `.nexcode/settings.json` may *elevate* permissions (allow rules,
+   * mode, extra directories, MCP servers, provider endpoints). Only honored from global settings.
+   */
+  trustedProjects: z.array(z.string()).default([]),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type SettingsInput = z.input<typeof SettingsSchema>;
@@ -137,6 +142,7 @@ export function mergeSettings(global: SettingsInput, project: SettingsInput): Se
       ]),
     },
     mcpServers: { ...g.mcpServers, ...(pm ?? {}) },
+    trustedProjects: g.trustedProjects,
   });
 }
 
@@ -145,12 +151,68 @@ export interface LoadSettingsOptions {
   home?: string | undefined;
 }
 
-export async function loadSettings(opts: LoadSettingsOptions = {}): Promise<Settings> {
+/** Project-level keys that could grant capabilities and therefore require trust. */
+export function elevatedProjectKeys(project: SettingsInput): string[] {
+  const keys: string[] = [];
+  if (project.permissions?.allow?.length) keys.push('permissions.allow');
+  if (project.permissions?.mode && project.permissions.mode !== 'ask')
+    keys.push('permissions.mode');
+  if (project.permissions?.additionalDirectories?.length)
+    keys.push('permissions.additionalDirectories');
+  if (project.mcpServers && Object.keys(project.mcpServers).length) keys.push('mcpServers');
+  if (project.providers && Object.keys(project.providers).length) keys.push('providers');
+  if (project.trustedProjects?.length) keys.push('trustedProjects');
+  return keys;
+}
+
+/** Removes capability-granting keys from untrusted project settings (deny rules always apply). */
+export function restrictUntrustedProject(project: SettingsInput): SettingsInput {
+  const { mcpServers: _m, providers: _p, trustedProjects: _t, permissions, ...rest } = project;
+  return {
+    ...rest,
+    ...(permissions?.deny ? { permissions: { deny: permissions.deny } } : {}),
+  };
+}
+
+export interface LoadedSettings {
+  settings: Settings;
+  /** Whether the project is listed in the global `trustedProjects`. */
+  trusted: boolean;
+  /** Project settings that were ignored because the project is not trusted. */
+  ignoredProjectKeys: string[];
+}
+
+export async function loadSettingsDetailed(
+  opts: LoadSettingsOptions = {},
+): Promise<LoadedSettings> {
   const global = await readSettingsFile(globalSettingsPath(opts.home));
-  const project = opts.workspaceRoot
-    ? await readSettingsFile(projectSettingsPath(opts.workspaceRoot))
-    : {};
-  return mergeSettings(global, project);
+  if (!opts.workspaceRoot)
+    return { settings: mergeSettings(global, {}), trusted: false, ignoredProjectKeys: [] };
+  const project = await readSettingsFile(projectSettingsPath(opts.workspaceRoot));
+  const root = path.resolve(opts.workspaceRoot);
+  const trusted = (global.trustedProjects ?? []).map((p) => path.resolve(p)).includes(root);
+  const ignoredProjectKeys = trusted ? [] : elevatedProjectKeys(project);
+  return {
+    settings: mergeSettings(
+      global,
+      trusted ? { ...project, trustedProjects: [] } : restrictUntrustedProject(project),
+    ),
+    trusted,
+    ignoredProjectKeys,
+  };
+}
+
+export async function loadSettings(opts: LoadSettingsOptions = {}): Promise<Settings> {
+  return (await loadSettingsDetailed(opts)).settings;
+}
+
+/** Adds a project root to the global trusted list. */
+export async function trustProject(workspaceRoot: string, home?: string): Promise<void> {
+  const root = path.resolve(workspaceRoot);
+  await updateSettingsFile(globalSettingsPath(home), (s) => ({
+    ...s,
+    trustedProjects: [...new Set([...(s.trustedProjects ?? []), root])],
+  }));
 }
 
 async function writeJsonAtomic(file: string, value: unknown): Promise<void> {

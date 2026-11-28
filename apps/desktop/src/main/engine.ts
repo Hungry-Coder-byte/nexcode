@@ -107,6 +107,7 @@ export class Engine {
       model: a.model,
       mcp: entry.s.mcp.status(),
       turns: a.turns(),
+      ignoredProjectKeys: entry.s.ignoredProjectKeys,
     };
   }
 
@@ -115,7 +116,7 @@ export class Engine {
     providerId: ProviderId;
     modelId: string;
   }): Promise<SessionView> {
-    const placeholderId = { current: '' };
+    const sessionIdRef = { current: '' };
     const s = await createAgentSession({
       workspaceRoot: input.cwd,
       dataDir: dataDir(),
@@ -124,10 +125,9 @@ export class Engine {
       modelId: input.modelId,
       secrets: this.secrets,
       store: this.store,
-      requestPermission: (req, signal) =>
-        this.requestPermission(placeholderId.current)(req, signal),
+      requestPermission: (req, signal) => this.requestPermission(sessionIdRef.current)(req, signal),
     });
-    placeholderId.current = s.session.id;
+    sessionIdRef.current = s.session.id;
     const entry: LiveSession = { s, todos: [], reviewed: new Set() };
     this.live.set(s.session.id, entry);
     return this.view(entry);
