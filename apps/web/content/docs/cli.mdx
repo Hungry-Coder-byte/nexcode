@@ -1,0 +1,121 @@
+# CLI reference
+
+The `nexcode` command runs the Nexcode agent in your terminal. Install it with `npm i -g nexcode`
+(Node.js 22.12 or newer).
+
+## nexcode
+
+```text
+nexcode [options]
+```
+
+Without `-p`, starts the interactive terminal UI in the current folder. The first run, or any run
+without a configured provider, starts the setup wizard.
+
+| Option                     | Description                                                                             |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| `-p, --print <task>`       | Run a single task non-interactively and exit. Exit code `0` on success, `1` on failure. |
+| `--provider <id>`          | Provider to use: `anthropic`, `openai`, `gemini`, `ollama`, `openai-compatible`.        |
+| `-m, --model <id>`         | Model to use.                                                                           |
+| `--mode <mode>`            | Permission mode for this run: `ask`, `auto-edit`, `full-auto`.                          |
+| `-r, --resume <sessionId>` | Resume a previous session.                                                              |
+| `-C, --cwd <dir>`          | Workspace folder (defaults to the current directory).                                   |
+| `--json`                   | With `-p`: print agent events as JSON lines on stdout.                                  |
+| `-v, --version`            | Print the version.                                                                      |
+| `-h, --help`               | Show help for a command.                                                                |
+
+When neither `--provider` nor a default provider is configured, Nexcode uses a running local Ollama
+if it finds one.
+
+### One-shot mode
+
+```bash
+nexcode -p "add tests for utils.ts" --mode auto-edit
+nexcode -p "summarize the changes on this branch" --json > events.jsonl
+```
+
+The answer streams to **stdout**; progress (tool calls, results, diffs, usage) goes to **stderr**.
+With `--json`, stdout carries one JSON object per agent event instead (streaming text deltas are
+omitted). If a terminal is attached, approvals are asked on it (`[y]es / [a]lways / [N]o`);
+otherwise anything that needs approval is denied.
+
+## Sessions
+
+```text
+nexcode sessions [options]
+```
+
+Lists sessions for the current folder with their id, title, last update, message count and model.
+
+| Option          | Description                      |
+| --------------- | -------------------------------- |
+| `-a, --all`     | List sessions from every folder. |
+| `--export <id>` | Print a session as Markdown.     |
+
+Resume one with `nexcode -r <id>` or `/resume` inside the UI. Sessions are stored under
+`~/.nexcode/sessions`.
+
+## Providers and keys
+
+| Command                     | Description                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `nexcode login <provider>`  | Prompt for an API key, validate it with a live API call, store it in the OS keychain.      |
+| `nexcode logout <provider>` | Remove a stored API key.                                                                   |
+| `nexcode providers`         | List all providers, whether each is available or coming soon, and whether a key is stored. |
+
+## Settings
+
+| Command                                                   | Description                                                                        |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `nexcode config list [-C <dir>]`                          | Show the merged settings (global + project) for a folder.                          |
+| `nexcode config get <key> [-C <dir>]`                     | Print one setting by dot path, e.g. `permissions.mode`.                            |
+| `nexcode config set <key> <value> [--project] [-C <dir>]` | Set a setting in the global file, or with `--project` in `.nexcode/settings.json`. |
+| `nexcode config unset <key> [--project] [-C <dir>]`       | Remove a setting.                                                                  |
+| `nexcode config path`                                     | Print the settings and data locations.                                             |
+
+Values are parsed as JSON when possible, so `true`, `50` and `'["shell(npm test)"]'` become a
+boolean, a number and an array; anything else is stored as a string. API keys can’t be set this
+way — use `nexcode login`.
+
+```bash
+nexcode config set permissions.mode auto-edit
+nexcode config set --project permissions.allow '["shell(npm test*)", "write_file(src/**)"]'
+nexcode config get permissions
+```
+
+See the [settings reference](/docs/settings) for every key.
+
+## Slash commands
+
+Type these in the interactive UI:
+
+| Command        | Description                                                                      |
+| -------------- | -------------------------------------------------------------------------------- |
+| `/model`       | Switch model (lists the provider’s models).                                      |
+| `/provider`    | Switch provider.                                                                 |
+| `/login`       | Set or replace the API key for a provider (`/login <provider>`).                 |
+| `/clear`       | Start a new session.                                                             |
+| `/compact`     | Summarize older messages to free up context.                                     |
+| `/resume`      | Resume a previous session in this folder.                                        |
+| `/undo`        | Undo a turn: pick one; it and every later turn are rolled back, restoring files. |
+| `/permissions` | Show the rules and change the permission mode.                                   |
+| `/mcp`         | Show MCP server status and tools.                                                |
+| `/help`        | Show commands and shortcuts.                                                     |
+| `/exit`        | Quit (`/quit` works too).                                                        |
+
+## Keyboard shortcuts
+
+| Key                     | Action                                                   |
+| ----------------------- | -------------------------------------------------------- |
+| **Esc**                 | Interrupt the agent.                                     |
+| **Shift+Tab**           | Cycle the permission mode (ask → auto-edit → full-auto). |
+| **Ctrl+C**              | Interrupt while the agent is working; otherwise quit.    |
+| **y** / **1**           | In a permission prompt: allow once.                      |
+| **a** / **2**           | In a permission prompt: always allow (saves a rule).     |
+| **n** / **3** / **Esc** | In a permission prompt: deny.                            |
+
+## Environment variables
+
+| Variable       | Description                                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXCODE_HOME` | Use this directory instead of your home directory: settings are read from `$NEXCODE_HOME/.nexcode/settings.json` and sessions stored in `$NEXCODE_HOME/.nexcode`. |

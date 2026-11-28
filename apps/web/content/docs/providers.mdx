@@ -1,0 +1,67 @@
+# Providers
+
+Nexcode talks to each model provider through its official API. Model lists are read live from the
+provider (for Ollama, the models you have pulled), so new models show up without a Nexcode update.
+
+| Provider                                               | Provider id         | Needs                         |
+| ------------------------------------------------------ | ------------------- | ----------------------------- |
+| [Anthropic](/docs/providers/anthropic)                 | `anthropic`         | API key                       |
+| [OpenAI](/docs/providers/openai)                       | `openai`            | API key                       |
+| [Google Gemini](/docs/providers/gemini)                | `gemini`            | API key                       |
+| [Ollama](/docs/providers/ollama)                       | `ollama`            | A running Ollama (local)      |
+| [OpenAI-compatible](/docs/providers/openai-compatible) | `openai-compatible` | Base URL, API key if required |
+
+Mistral, DeepSeek, xAI (Grok), Azure OpenAI, AWS Bedrock, Google Vertex AI and Cohere are listed in
+the app as **Coming soon** and can’t be selected yet.
+
+## Choosing a provider and model
+
+- **First run:** the setup wizard asks for a provider, key and model, and saves them as
+  `defaultProvider` and `defaultModel` in `~/.nexcode/settings.json`.
+- **Per session:** `/provider` and `/model` switch inside a running session.
+- **Per command:** `nexcode --provider openai --model gpt-5` (or `-m`).
+
+## How API keys are stored
+
+API keys are stored **only in your operating system’s keychain**:
+
+| OS      | Store                                      |
+| ------- | ------------------------------------------ |
+| macOS   | Keychain                                   |
+| Windows | Credential Manager                         |
+| Linux   | Secret Service (GNOME Keyring, KWallet, …) |
+
+Entries use the service name `nexcode` and the account `<provider-id>-api-key`. Keys are never
+written to `settings.json`, session files or logs — `nexcode config set` even refuses keys whose
+name looks like an API key, secret or token.
+
+```bash
+nexcode login anthropic     # prompts for the key, validates it live, saves it to the keychain
+nexcode logout anthropic    # removes it
+nexcode providers           # lists providers and whether a key is stored
+```
+
+Every key is **validated with a real API call** (listing models) before it’s saved, so a typo is
+caught immediately.
+
+## Non-secret provider settings
+
+Base URLs and other non-secret options live in `settings.json` under `providers`:
+
+```json
+{
+  "providers": {
+    "ollama": { "baseUrl": "http://localhost:11434", "contextLength": 32768 },
+    "openai-compatible": { "baseUrl": "http://localhost:1234/v1" }
+  }
+}
+```
+
+See the [settings reference](/docs/settings#providers) for every field.
+
+## Errors and retries
+
+Nexcode maps provider errors to clear messages — invalid key, model not found, context too long,
+rate limited, offline — and retries rate limits and server errors automatically with exponential
+backoff (honouring `Retry-After`) before any output has streamed. See
+[Troubleshooting](/docs/troubleshooting).

@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans:
+    Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --color-brand-indigo: #6366f1;
+  --color-brand-cyan: #06b6d4;
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+html {
+  scroll-padding-top: 5rem;
+}
+
+body {
+  @apply bg-white text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-indigo-500);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.brand-gradient {
+  background-image: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%);
+}
+
+/* Darker stops so white text on top meets WCAG AA contrast. */
+.brand-gradient-strong {
+  background-image: linear-gradient(135deg, #4338ca 0%, #0e7490 100%);
+}
+
+.brand-gradient-text {
+  background-image: linear-gradient(135deg, #4f46e5 0%, #0891b2 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark /* Darker stops so white text on top meets WCAG AA contrast. */
+.brand-gradient-strong {
+  background-image: linear-gradient(135deg, #4338ca 0%, #0e7490 100%);
+}
+
+.brand-gradient-text {
+  background-image: linear-gradient(135deg, #a5b4fc 0%, #67e8f9 100%);
+}
+
+/* Code blocks inside prose: the inline-code chip styling must not apply to fenced blocks. */
+.prose pre code {
+  background: transparent;
+  padding: 0;
+}

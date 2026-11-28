@@ -1,0 +1,44 @@
+# Anthropic
+
+Use Claude models through the Anthropic API.
+
+## Get an API key
+
+1. Sign in to the [Anthropic Console](https://console.anthropic.com/settings/keys).
+2. Open **Settings → API keys** and create a key.
+3. Make sure your organization has billing set up — API usage is billed by Anthropic.
+
+## Connect
+
+```bash
+nexcode login anthropic
+```
+
+Paste the key when prompted. Nexcode validates it by listing your available models and stores it in
+the OS keychain. You can also choose **Anthropic** in the first-run setup or with `/login anthropic`
+inside a session.
+
+## Models
+
+The model picker (`/model`) shows the models your key can access, read live from the Anthropic
+Models API; retired models are hidden. The default model is `claude-opus-5-5`. To pick another one
+for a single run:
+
+```bash
+nexcode --provider anthropic --model <model-id>
+```
+
+## Features
+
+- Streaming responses and native tool use.
+- **Prompt caching** on the system prompt and tool definitions, which lowers cost and latency on
+  long sessions.
+- Extended-thinking blocks are preserved across turns when a model returns them.
+
+## Optional: custom base URL
+
+If you route Anthropic traffic through a gateway that exposes the same API, set its base URL:
+
+```bash
+nexcode config set providers.anthropic.baseUrl https://gateway.example.com
+```

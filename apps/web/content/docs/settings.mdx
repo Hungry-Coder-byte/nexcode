@@ -1,0 +1,104 @@
+# Settings reference
+
+Nexcode reads settings from two JSON files:
+
+| File                       | Scope                                                         |
+| -------------------------- | ------------------------------------------------------------- |
+| `~/.nexcode/settings.json` | **Global** — applies to every project.                        |
+| `.nexcode/settings.json`   | **Project** — in the workspace root; overrides global values. |
+
+Both files are optional and contain only what you change. `nexcode config path` prints their
+locations and `nexcode config list` shows the merged result for the current folder.
+
+## Merging
+
+- Plain values (`defaultModel`, `maxTurns`, `theme`, …): the project value wins.
+- `providers`: merged per provider, project fields win.
+- `permissions.mode`: the project value wins.
+- `permissions.allow`, `permissions.deny`, `permissions.additionalDirectories`: **combined** from
+  both files.
+- `mcpServers`: **combined**; a project server replaces a global server with the same name.
+
+Invalid JSON or values that don’t match the schema are reported with the file name and the reason.
+
+## Example
+
+```json
+{
+  "defaultProvider": "anthropic",
+  "defaultModel": "claude-opus-5-5",
+  "providers": {
+    "ollama": { "baseUrl": "http://localhost:11434", "contextLength": 32768 }
+  },
+  "permissions": {
+    "mode": "auto-edit",
+    "allow": ["shell(npm test*)", "shell(git status*)"],
+    "deny": ["shell(git push*)"],
+    "additionalDirectories": []
+  },
+  "mcpServers": {},
+  "maxTurns": 50,
+  "shellTimeoutMs": 120000,
+  "theme": "system",
+  "telemetry": false
+}
+```
+
+## Fields
+
+### defaultProvider
+
+`"anthropic" | "openai" | "gemini" | "ollama" | "openai-compatible"` — the provider used when no
+`--provider` is given. Set by the setup wizard.
+
+### defaultModel
+
+`string` — the model used with `defaultProvider` when no `--model` is given.
+
+### providers
+
+Non-secret settings per provider id. **API keys are never stored here** — they live in the OS
+keychain (see [Providers](/docs/providers#how-api-keys-are-stored)).
+
+| Field           | Type    | Default | Description                                                                                                       |
+| --------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| `baseUrl`       | string  | —       | API base URL. Required for `openai-compatible`; optional elsewhere (Ollama defaults to `http://localhost:11434`). |
+| `contextLength` | integer | —       | Context window to request. Used by Ollama as `num_ctx`.                                                           |
+| `enabled`       | boolean | `true`  | Whether the provider is enabled.                                                                                  |
+
+### permissions
+
+| Field                   | Type                                  | Default | Description                                                     |
+| ----------------------- | ------------------------------------- | ------- | --------------------------------------------------------------- |
+| `mode`                  | `"ask" \| "auto-edit" \| "full-auto"` | `"ask"` | Default [permission mode](/docs/permissions#permission-modes).  |
+| `allow`                 | string[]                              | `[]`    | Allow rules such as `shell(npm test)` or `write_file(src/**)`.  |
+| `deny`                  | string[]                              | `[]`    | Deny rules; they win over everything else.                      |
+| `additionalDirectories` | string[]                              | `[]`    | Absolute paths the agent may access outside the workspace root. |
+
+“Always allow” answers are appended to `permissions.allow` in the **project** file.
+
+### mcpServers
+
+`object` — MCP servers by name. See [MCP servers](/docs/mcp) for the stdio and HTTP shapes.
+
+### maxTurns
+
+`integer`, 1–500, default `50` — the maximum number of model round-trips the agent makes for one
+message before it stops.
+
+### shellTimeoutMs
+
+`integer`, default `120000` (2 minutes) — default timeout for shell commands, in milliseconds.
+Background processes started by the agent are not subject to it.
+
+### theme
+
+`"light" | "dark" | "system"`, default `"system"` — the app’s colour theme.
+
+### telemetry
+
+`boolean`, default `false`. Telemetry is off by default and Nexcode ships no telemetry endpoint.
+
+### shortcuts
+
+`object` (string → string), default `{}` — custom keyboard shortcut bindings.

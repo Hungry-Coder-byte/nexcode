@@ -1,0 +1,86 @@
+# MCP servers
+
+Nexcode is a [Model Context Protocol](https://modelcontextprotocol.io) client. Tools exposed by MCP
+servers are added to the agent next to its built-in tools. Nexcode supports two transports:
+
+- **stdio** — Nexcode starts the server as a local process and talks to it over stdin/stdout.
+- **Streamable HTTP** — Nexcode connects to a server URL.
+
+## Configuration
+
+Add servers under `mcpServers` in `~/.nexcode/settings.json` (available in every project) or in a
+project’s `.nexcode/settings.json`. Each key is the server name:
+
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/me/notes"]
+    },
+    "github": {
+      "type": "stdio",
+      "command": "github-mcp-server",
+      "args": ["stdio"],
+      "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "<your token>" }
+    },
+    "docs": {
+      "type": "http",
+      "url": "https://mcp.example.com/mcp",
+      "headers": { "Authorization": "Bearer <token>" },
+      "enabled": false
+    }
+  }
+}
+```
+
+### stdio servers
+
+| Field     | Type                   | Default  | Description                                                       |
+| --------- | ---------------------- | -------- | ----------------------------------------------------------------- |
+| `type`    | `"stdio"`              | required |                                                                   |
+| `command` | string                 | required | Executable to start.                                              |
+| `args`    | string[]               | `[]`     | Command-line arguments.                                           |
+| `env`     | object (string→string) | `{}`     | Extra environment variables, added to a safe default environment. |
+| `cwd`     | string                 | —        | Working directory for the process.                                |
+| `enabled` | boolean                | `true`   | Set to `false` to keep the entry without starting it.             |
+
+### Streamable HTTP servers
+
+| Field     | Type                   | Default  | Description                           |
+| --------- | ---------------------- | -------- | ------------------------------------- |
+| `type`    | `"http"`               | required |                                       |
+| `url`     | URL                    | required | The server’s MCP endpoint.            |
+| `headers` | object (string→string) | `{}`     | HTTP headers sent with every request. |
+| `enabled` | boolean                | `true`   | Set to `false` to disable the server. |
+
+When both settings files define servers, the lists are combined; a project server with the same
+name as a global one replaces it.
+
+<Callout type="warning">
+  `env` and `headers` are stored in plain text in the settings file. Prefer tokens with minimal
+  scope, and don’t commit a project `.nexcode/settings.json` that contains secrets.
+</Callout>
+
+## Tools and permissions
+
+Each MCP tool appears to the model as `mcp__<server>__<tool>` (names are limited to letters,
+digits, `_` and `-`, and to 64 characters). MCP tools can do anything, so they go through the same
+approval path as shell commands: they ask in `ask` and `auto-edit` mode and run in `full-auto`.
+Allow or deny them with rules:
+
+```json
+{
+  "permissions": {
+    "allow": ["mcp__filesystem__read_text_file", "mcp__github__*"],
+    "deny": ["mcp__github__delete_*"]
+  }
+}
+```
+
+## Status
+
+Nexcode connects to all enabled servers when a session starts (with a 20-second timeout per server).
+Run `/mcp` to see each server’s state — connected, disabled or the connection error — and the tools
+it provides. A server that fails to connect doesn’t stop the session; its tools are simply missing.

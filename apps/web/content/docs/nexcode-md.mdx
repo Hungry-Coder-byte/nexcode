@@ -1,0 +1,59 @@
+# NEXCODE.md
+
+`NEXCODE.md` is a Markdown file with instructions for Nexcode about your project — how to build and
+test it, conventions to follow, things to avoid. Put it at the root of your repository and commit it
+so everyone on the team gets the same behaviour.
+
+## How it’s used
+
+- Nexcode reads `NEXCODE.md` from the **workspace root** — the folder you start Nexcode in (or pass
+  with `--cwd`) — when a session starts.
+- Its contents are added to the system prompt under “Project instructions”, and the agent is told
+  to follow them.
+- Very long files are shortened from the middle to about 40,000 characters; keep it focused.
+- Changes take effect in the next session (`/clear` starts one).
+
+Along with `NEXCODE.md`, the system prompt includes your OS and shell, the workspace path, today’s
+date and the `git status` at session start.
+
+## What to put in it
+
+Write it for a capable new teammate who has never seen the repository:
+
+```markdown
+# Project notes for Nexcode
+
+## Commands
+
+- Install: `pnpm install`
+- Typecheck: `pnpm typecheck`
+- Tests: `pnpm test` (single file: `pnpm vitest run path/to/file.test.ts`)
+- Lint: `pnpm lint` — must pass before finishing
+
+## Layout
+
+- `apps/api` — Fastify server; routes in `src/routes`
+- `apps/web` — Next.js frontend
+- `packages/db` — Drizzle schema and migrations
+
+## Conventions
+
+- TypeScript strict; no `any`.
+- Use the existing `logger` from `packages/log`, never `console.log`.
+- New endpoints need an integration test in `apps/api/test`.
+
+## Don’t
+
+- Don’t edit generated files in `packages/db/drizzle/`.
+- Don’t run `pnpm db:reset` — it wipes the local database.
+```
+
+## Tips
+
+- **Be concrete.** Exact commands beat descriptions (“run `pnpm test`” rather than “run the
+  tests”).
+- **State how to verify.** The agent verifies its changes when the project supports it — tell it
+  which commands prove a change works.
+- **Pair it with permissions.** If `NEXCODE.md` tells the agent to run `pnpm test`, an allow rule
+  like `shell(pnpm test*)` lets it do so without asking. See [Permissions](/docs/permissions).
+- **Keep secrets out.** The file is sent to your model provider as part of every request.

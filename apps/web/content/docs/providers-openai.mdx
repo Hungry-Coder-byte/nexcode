@@ -1,0 +1,39 @@
+# OpenAI
+
+Use GPT and o-series models through the OpenAI API.
+
+## Get an API key
+
+1. Sign in to the [OpenAI Platform](https://platform.openai.com/api-keys).
+2. Open **API keys** and create a new secret key.
+3. Add billing details for your organization or project — API usage is billed by OpenAI.
+
+## Connect
+
+```bash
+nexcode login openai
+```
+
+Nexcode validates the key by listing models and stores it in the OS keychain. You can also choose
+**OpenAI** in the first-run setup or run `/login openai` inside a session.
+
+## Models
+
+`/model` lists the chat models available to your key, read live from the OpenAI Models API
+(embedding, audio, image and moderation models are filtered out). The default model is `gpt-5`.
+
+```bash
+nexcode --provider openai --model <model-id>
+```
+
+## Features
+
+Streaming responses with native function calling.
+
+## Azure and other OpenAI-style endpoints
+
+The `openai` provider always targets the official OpenAI API unless you set
+`providers.openai.baseUrl`. For other servers that speak the OpenAI Chat Completions API — LM
+Studio, vLLM, OpenRouter, Groq and so on — use the
+[OpenAI-compatible](/docs/providers/openai-compatible) provider instead. Azure OpenAI support is
+coming soon.

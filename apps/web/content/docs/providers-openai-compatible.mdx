@@ -1,0 +1,61 @@
+# OpenAI-compatible servers
+
+The **OpenAI-compatible** provider (`openai-compatible`) connects Nexcode to any server that
+implements the OpenAI Chat Completions API — local runtimes like LM Studio and vLLM, and hosted
+services like OpenRouter, Groq and Together. You supply a **base URL** and, if the server requires
+one, an **API key**.
+
+## Common base URLs
+
+| Server                                          | Base URL                         | API key                                                |
+| ----------------------------------------------- | -------------------------------- | ------------------------------------------------------ |
+| [LM Studio](https://lmstudio.ai) (local server) | `http://localhost:1234/v1`       | Not required                                           |
+| [vLLM](https://docs.vllm.ai) (`vllm serve`)     | `http://localhost:8000/v1`       | Only if started with `--api-key`                       |
+| llama.cpp `llama-server`                        | `http://localhost:8080/v1`       | Only if started with `--api-key`                       |
+| [OpenRouter](https://openrouter.ai)             | `https://openrouter.ai/api/v1`   | [openrouter.ai/keys](https://openrouter.ai/keys)       |
+| [Groq](https://groq.com)                        | `https://api.groq.com/openai/v1` | [console.groq.com/keys](https://console.groq.com/keys) |
+| [Together AI](https://www.together.ai)          | `https://api.together.xyz/v1`    | Your Together AI account’s API keys page               |
+
+The base URL is the part before `/chat/completions` — usually ending in `/v1`.
+
+## Connect
+
+Run `nexcode` and choose **OpenAI-compatible** in the setup wizard (or `/login openai-compatible`
+in a session):
+
+1. Enter the base URL, for example `http://localhost:1234/v1`.
+2. Enter the API key, or press **Enter** to skip it for servers that don’t need one.
+3. Nexcode validates the connection by listing the server’s models, then lets you pick one.
+
+The base URL is saved to `providers.openai-compatible.baseUrl` in `~/.nexcode/settings.json`; the
+key, if any, goes to the OS keychain. To change the URL later:
+
+```bash
+nexcode config set providers.openai-compatible.baseUrl https://openrouter.ai/api/v1
+nexcode login openai-compatible
+```
+
+<Callout type="note">
+  Nexcode keeps one OpenAI-compatible endpoint configured at a time. Switching servers means
+  changing the base URL (and key).
+</Callout>
+
+## Models and context windows
+
+`/model` lists whatever the server’s `/models` endpoint returns. Context windows are taken from the
+server when it reports them (OpenRouter’s `context_length`, vLLM’s `max_model_len`); otherwise
+Nexcode assumes 128,000 tokens.
+
+## Tool calling
+
+Nexcode sends tools using the standard OpenAI `tools` format. The model and server must support
+function calling — for local servers, pick a model with tool support and make sure tool calling is
+enabled in the server (for vLLM, for example, with `--enable-auto-tool-choice` and a matching
+`--tool-call-parser`).
+
+## Troubleshooting
+
+- **“Could not reach …”** — the server isn’t running or the base URL is wrong. Check that
+  `<base URL>/models` opens in a browser or with `curl`.
+- **401 / authentication failed** — the server expects a key; run `nexcode login openai-compatible`.
+- **Model not found** — pick a model from `/model`; ids must match exactly what the server lists.
