@@ -152,3 +152,22 @@ flowchart LR
   Electron `userData`. `NEXCODE_HOME` / `NEXCODE_USER_DATA` override both (used by e2e tests).
 - The Diff panel computes per-file before/after from checkpoint baselines; "Revert" restores one file,
   "Accept" marks it reviewed.
+
+## Website (`apps/web`)
+
+Next.js App Router (webpack build; workspace packages resolved from source). Home page providers come
+from `@nexcode/providers`' `providerSummaries()`; download and changelog pages read the GitHub
+Releases API of `NEXCODE_GITHUB_REPO` with ISR (600 s) and `/api/revalidate` for the release
+pipeline; MDX docs indexed by Pagefind; screenshots are captured from the real desktop app.
+
+## Release pipeline
+
+Changesets (CLI + desktop versioned together) → `v*` tag → `.github/workflows/release.yml`: draft
+release, electron-builder on macOS/Windows/Linux runners uploading installers + `latest*.yml`, npm
+publish with provenance, publish release, website revalidation. See `docs/RELEASING.md`.
+
+## Security boundaries
+
+Workspace confinement (realpath), permission policy, project trust for capability-granting project
+settings, OS-keychain-only keys, sandboxed renderer with CSP and validated IPC. See
+`docs/SECURITY.md`.

@@ -11,7 +11,7 @@ See [PLAN.md](./PLAN.md) for the full specification.
 - [x] Phase 5 — Desktop app (apps/desktop)
 - [x] Phase 6 — Website (apps/web)
 - [x] Phase 7 — Release pipeline
-- [ ] Phase 8 — Hardening & final verification
+- [x] Phase 8 — Hardening & final verification
 
 ## Phase 1 — Monorepo foundation ✅
 
@@ -189,9 +189,48 @@ Not verifiable here (needs your GitHub repo / secrets — see Blockers): an actu
 signing, notarization, npm publish, revalidation call. Windows and Linux installers were built but
 not run (no Windows/Linux machine).
 
+## Phase 8 — Hardening & final verification ✅
+
+Plan: security review → `docs/SECURITY.md`; dependency audit; forbidden-pattern sweep; performance
+checks; accessibility + keyboard pass; error states; README with real screenshots; full re-verification
+from a fresh clone and on the installed app.
+
+Changes:
+
+- **Security fix — project trust**: a cloned repo's `.nexcode/settings.json` could previously grant
+  itself `allow` rules / `full-auto` / extra directories, auto-start MCP commands, or redirect a
+  provider `baseUrl` (key exfiltration). These keys now apply only to folders in the global
+  `trustedProjects` (`nexcode trust`, desktop “Trust project” action); deny rules always apply.
+- `pnpm audit`: production deps clean; 3 transitive build-time advisories patched via overrides →
+  0 vulnerabilities.
+- Accessibility: axe (WCAG 2 A/AA) found low-contrast brand/emerald text in light mode → fixed.
+- Sweep for mock|dummy|fake|lorem|TODO|FIXME|placeholder|keys: only false positives (`todo_write`
+  tool, an internal variable renamed, a redaction-test fixture).
+
+Verification (2026-11-28):
+
+- Fresh clone → `pnpm install --frozen-lockfile` ✓ → `pnpm build` 6/6 ✓ → `pnpm test` 9/9 tasks ✓
+  (shared 8, providers 31, core 52, cli 9, desktop 4, web 69).
+- `pnpm typecheck` 9/9 ✓, `pnpm lint` 6/6 ✓, actionlint ✓.
+- `pnpm test:live` (with `OPENAI_COMPAT_*` → Ollama `/v1`): providers 9 passed / 3 skipped (no
+  cloud keys); core e2e 2 passed (Ollama, OpenAI-compatible) / 3 skipped.
+- `pnpm --filter @nexcode/core test:perf`: glob over 100k files 86 ms; grep over 100k files 3.0 s
+  (cold cache); 1,000-message session load 6 ms.
+- Desktop: DMG rebuilt, installed to a scratch Applications folder, Playwright suite against the
+  installed binary: **7 passed** (onboarding, full task with approval → file on disk, terminal/files,
+  axe light+dark on onboarding and main view, invalid key error, 600-message session opens in
+  317 ms / scroll 4 ms / keyboard navigation, “Ollama not running” error).
+- Real coding task through the globally linked CLI with every available provider
+  (`--provider ollama` and `--provider openai-compatible`, model `gemma4`): read → edit_file →
+  `node test.js` → PASS, run status `completed`.
+- Website: build + 44 e2e passed with live releases data.
+
+Known limits: Lighthouse not measured. Cloud providers (Anthropic, OpenAI, Gemini) are implemented and
+unit-tested but not live-verified (no keys). Windows/Linux installers built but not executed here.
+
 ## Current phase
 
-Phase 8 — Hardening & final verification
+All phases complete.
 
 ## Blockers
 
