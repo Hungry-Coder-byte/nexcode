@@ -9,7 +9,7 @@ See [PLAN.md](./PLAN.md) for the full specification.
 - [x] Phase 3 — Agent engine (packages/core)
 - [x] Phase 4 — CLI (apps/cli)
 - [x] Phase 5 — Desktop app (apps/desktop)
-- [ ] Phase 6 — Website (apps/web)
+- [x] Phase 6 — Website (apps/web)
 - [ ] Phase 7 — Release pipeline
 - [ ] Phase 8 — Hardening & final verification
 
@@ -140,9 +140,34 @@ packages (keyring/ripgrep binaries) were not collected by electron-builder — n
 Known limits: builds are unsigned until signing secrets exist (Phase 7). A macOS x64 DMG must be
 built on an Intel runner (native optional packages are per-arch); the release workflow does this.
 
+## Phase 6 — Website ✅
+
+Plan: built in parallel by a sub-agent on its own worktree branch (merged in `f25790a`): Next.js 16
+App Router (webpack build so workspace packages resolve from source) + Tailwind 4 + MDX docs;
+providers section from `providerSummaries()`; download/changelog pages from the GitHub Releases API
+of `NEXCODE_GITHUB_REPO` (ISR 600 s; unconfigured / no-releases / API-error states); OS/arch
+detection with UA Client Hints; `/api/revalidate` (POST, `REVALIDATE_SECRET`); 15 MDX docs pages;
+Pagefind search; privacy, terms, 404; sitemap, robots, generated OG/Twitter images; dark mode.
+Screenshots on the home page are real captures from the desktop app
+(`apps/desktop/e2e/screenshots.e2e.ts`, opt-in via `NEXCODE_CAPTURE_SCREENSHOTS=1`): a genuine
+gemma4 session that fixed a failing test and ran `npm test`.
+
+Verification (2026-11-28, re-run by me after merge):
+- `pnpm --filter @nexcode/web typecheck` ✓ · `lint` ✓ · `test` 68 passed.
+- `NEXCODE_GITHUB_REPO=laurent22/joplin pnpm --filter @nexcode/web build` → 29/29 pages, Pagefind
+  indexed 15 pages; built home HTML references all 4 screenshots.
+- `NEXCODE_GITHUB_REPO=laurent22/joplin pnpm --filter @nexcode/web test:e2e` → 44 passed, 1 skipped
+  (the unconfigured-state test, which the sub-agent ran separately without the env var: 42 passed).
+  Covers every page, internal-link crawl, axe (light + dark), live releases, platform highlighting,
+  Pagefind search, revalidate auth. A real public electron-builder repo is used because this
+  project's own repo/releases do not exist yet.
+
+Known limits: Lighthouse not measured; Cloudflare Pages deployment documented (OpenNext) but not
+installed; Turbopack not used.
+
 ## Current phase
 
-Phase 6 — Website (being built in parallel on a separate branch)
+Phase 7 — Release pipeline
 
 ## Blockers
 

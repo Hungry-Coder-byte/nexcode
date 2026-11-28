@@ -1,0 +1,18 @@
+[
+  {
+    "file": "onboarding.png",
+    "alt": "Nexcode onboarding: connect Anthropic, OpenAI, Gemini, a local Ollama or any OpenAI-compatible server"
+  },
+  {
+    "file": "permission.png",
+    "alt": "Nexcode asks before running a command, with allow once, always allow and deny"
+  },
+  {
+    "file": "chat-diff.png",
+    "alt": "A Nexcode session fixing a bug: streamed answer, tool calls, and the change reviewed in the Diff panel"
+  },
+  {
+    "file": "terminal.png",
+    "alt": "Agent command output in the Terminal panel"
+  }
+]
