@@ -36,12 +36,7 @@ export function initDiagnostics(dataDir: string): void {
   };
   process.on('uncaughtException', (e) => crash('uncaughtException', e));
   process.on('unhandledRejection', (e) => crash('unhandledRejection', e));
-  for (const sig of ['SIGHUP', 'SIGTERM'] as const) {
-    process.on(sig, () => {
-      log(`received ${sig}`);
-      process.exit(sig === 'SIGHUP' ? 129 : 143);
-    });
-  }
+  installSignalHandlers();
   process.stdin.on('end', () => log('stdin ended'));
   process.stdin.on('error', (e: Error) => log(`stdin error: ${e.message}`));
   process.stdout.on('error', (e: Error) => log(`stdout error: ${e.message}`));
@@ -77,4 +72,63 @@ export function log(message: string): void {
   } catch {
     // diagnostics must never break the app
   }
+}
+
+/** Signals that should end the session (exit code 128 + signal number). */
+const TERMINATING: Partial<Record<NodeJS.Signals, number>> = {
+  SIGHUP: 1,
+  SIGINT: 2,
+  SIGQUIT: 3,
+  SIGTRAP: 5,
+  SIGABRT: 6,
+  SIGTERM: 15,
+  SIGXCPU: 24,
+  SIGXFSZ: 25,
+  SIGSYS: 31,
+};
+
+/**
+ * Stray signals that must not end an interactive session. Without our own handler, Ink's
+ * signal-exit hook tears the UI down on any of these; as PID 1 in a container the kernel then
+ * ignores the signal's default action, so the process lingered with no keyboard input and
+ * exited silently (seen with `docker run -it` forwarding signals from the host).
+ */
+const IGNORED: NodeJS.Signals[] = [
+  'SIGUSR2',
+  'SIGALRM',
+  'SIGVTALRM',
+  'SIGPROF',
+  'SIGIO',
+  'SIGPOLL',
+  'SIGPWR',
+  'SIGSTKFLT',
+];
+
+function installSignalHandlers(): void {
+  const supported = (sig: NodeJS.Signals): boolean => {
+    try {
+      process.on(sig, noop);
+      process.off(sig, noop);
+      return true;
+    } catch {
+      return false; // e.g. SIGPOLL / SIGSTKFLT do not exist on macOS / Windows
+    }
+  };
+  for (const [sig, num] of Object.entries(TERMINATING) as [NodeJS.Signals, number][]) {
+    if (!supported(sig)) continue;
+    process.on(sig, () => {
+      log(`received ${sig}; exiting`);
+      process.exitCode = 128 + num;
+      // process.exit runs Ink's exit hook, which restores the terminal.
+      process.exit(128 + num);
+    });
+  }
+  for (const sig of IGNORED) {
+    if (!supported(sig)) continue;
+    process.on(sig, () => log(`received ${sig}; ignored`));
+  }
+}
+
+function noop(): void {
+  // Probe listener: checks that the platform supports a signal.
 }
