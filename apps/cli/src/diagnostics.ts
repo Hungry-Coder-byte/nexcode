@@ -46,6 +46,28 @@ export function initDiagnostics(dataDir: string): void {
   process.stdin.on('error', (e: Error) => log(`stdin error: ${e.message}`));
   process.stdout.on('error', (e: Error) => log(`stdout error: ${e.message}`));
   process.on('exit', (code) => log(`exit code=${String(code)}`));
+  // Emitted only when the event loop drains on its own (no explicit exit): the UI stopped
+  // listening to the keyboard. Record what was still alive.
+  process.on('beforeExit', (code) => {
+    const stdin = process.stdin as NodeJS.ReadStream & { readableFlowing?: boolean | null };
+    log(
+      `beforeExit code=${String(code)} stdin.isRaw=${String(stdin.isRaw)} flowing=${String(stdin.readableFlowing)} ` +
+        `readable=${String(stdin.listenerCount('readable'))} data=${String(stdin.listenerCount('data'))} ` +
+        `resources=${process.getActiveResourcesInfo().join(',')}`,
+    );
+  });
+  // Trace who turns keyboard raw mode off (Ink does when no component listens for input).
+  const stdin = process.stdin as NodeJS.ReadStream;
+  if (debugEnabled && typeof stdin.setRawMode === 'function') {
+    const original = stdin.setRawMode.bind(stdin);
+    stdin.setRawMode = (mode: boolean) => {
+      if (!mode)
+        log(
+          `setRawMode(false) at ${(new Error().stack ?? '').split('\n').slice(2, 9).join(' | ')}`,
+        );
+      return original(mode);
+    };
+  }
 }
 
 export function log(message: string): void {
