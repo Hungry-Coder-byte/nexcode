@@ -17,7 +17,17 @@ export function detectShell(
     return {
       file: 'powershell.exe',
       name: 'powershell',
-      args: (c) => ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', c],
+      // `-InputFormat None`: without it powershell.exe started with a non-console stdin waits on
+      // stdin after running the command and never exits (only an explicit `exit` returns).
+      args: (c) => [
+        '-NoLogo',
+        '-NoProfile',
+        '-NonInteractive',
+        '-InputFormat',
+        'None',
+        '-Command',
+        c,
+      ],
     };
   }
   const preferred = env.SHELL;
