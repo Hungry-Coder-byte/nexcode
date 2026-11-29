@@ -329,6 +329,9 @@ export const grepTool = defineTool({
       'never',
       '--max-columns',
       '500',
+      // Forward slashes on every platform (Windows would print `.\src\index.ts`).
+      '--path-separator',
+      '/',
     ];
     if (input.case_insensitive) args.push('-i');
     if (input.glob) args.push('--glob', input.glob);
