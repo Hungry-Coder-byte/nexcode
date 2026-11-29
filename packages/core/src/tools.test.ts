@@ -189,11 +189,18 @@ describe('list_dir, glob, grep', () => {
   });
 });
 
+// The shell tool runs bash/zsh on macOS and Linux and Windows PowerShell 5.1 on Windows, which
+// has no `&&` or `>&2`; tests stick to syntax both understand or pick per platform.
+const stderrAndExit3 =
+  process.platform === 'win32'
+    ? "[Console]::Error.WriteLine('oops'); exit 3"
+    : 'echo oops >&2; exit 3';
+
 describe('shell', () => {
   it('runs commands in the workspace and streams output', async () => {
     const chunks: string[] = [];
     const ctx = await toolContext(dir, { onOutput: (c) => chunks.push(c) });
-    const res = await shellTool.execute({ command: 'echo hello && pwd' }, ctx);
+    const res = await shellTool.execute({ command: 'echo hello; pwd' }, ctx);
     expect(res.content).toContain('hello');
     expect(res.content).toContain(dir);
     expect(res.content).toContain('[exit code: 0]');
@@ -203,7 +210,7 @@ describe('shell', () => {
 
   it('reports non-zero exit codes and timeouts', async () => {
     const ctx = await toolContext(dir);
-    const fail = await shellTool.execute({ command: 'echo oops >&2; exit 3' }, ctx);
+    const fail = await shellTool.execute({ command: stderrAndExit3 }, ctx);
     expect(fail.isError).toBe(true);
     expect(fail.content).toContain('oops');
     expect(fail.content).toContain('[exit code: 3]');

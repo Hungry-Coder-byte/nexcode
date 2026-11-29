@@ -129,7 +129,7 @@ describe('agent loop', () => {
         ? toolTurn([
             ['p1', 'read_file', { path: 'a.txt' }],
             ['p2', 'read_file', { path: 'b.txt' }],
-            ['p3', 'shell', { command: 'sleep 0.3 && echo slow' }],
+            ['p3', 'shell', { command: 'sleep 1; echo slow' }],
           ])
         : textEvents('ok'),
     );

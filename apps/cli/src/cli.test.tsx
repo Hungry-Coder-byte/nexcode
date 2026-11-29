@@ -12,7 +12,8 @@ import { SLASH_COMMANDS } from './tui/App.js';
 
 const run = promisify(execFile);
 const cliEntry = fileURLToPath(new URL('./cli.ts', import.meta.url));
-const tsx = fileURLToPath(new URL('../../../node_modules/.bin/tsx', import.meta.url));
+// Run tsx's CLI with node directly: node_modules/.bin/tsx is a shell shim that Windows can't spawn.
+const tsxCli = fileURLToPath(new URL('../../../node_modules/tsx/dist/cli.mjs', import.meta.url));
 
 const tick = () => new Promise((r) => setTimeout(r, 30));
 
@@ -118,7 +119,7 @@ describe('nexcode config (subprocess)', () => {
   });
   afterAll(async () => rm(home, { recursive: true, force: true }));
   const cli = (...args: string[]) =>
-    run(tsx, ['--conditions=nexcode-source', cliEntry, ...args], {
+    run(process.execPath, [tsxCli, '--conditions=nexcode-source', cliEntry, ...args], {
       env: { ...process.env, NEXCODE_HOME: home },
       cwd: home,
     });
