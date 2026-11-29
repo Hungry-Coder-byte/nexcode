@@ -106,6 +106,11 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          # Missing secrets arrive as empty strings; electron-builder treats an empty CSC_LINK as a
+          # path (the working directory) and fails with "not a file", so unset the empty ones.
+          for v in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
           pnpm exec electron-vite build
           pnpm exec electron-builder --config electron-builder.config.cjs ${{ matrix.args }} --publish always
 
