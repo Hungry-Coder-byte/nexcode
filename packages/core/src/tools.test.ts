@@ -219,6 +219,20 @@ describe('shell', () => {
     expect(slow.isError).toBe(true);
   });
 
+  // A child that outlives the shell keeps stdout open; the command must still finish when the
+  // shell exits (on Windows the first powershell.exe start can leave such a helper behind).
+  it.skipIf(process.platform === 'win32')(
+    'finishes when the shell exits even if a child still holds its output open',
+    async () => {
+      const ctx = await toolContext(dir);
+      const started = Date.now();
+      const res = await shellTool.execute({ command: 'sleep 5 & echo done' }, ctx);
+      expect(res.content).toContain('done');
+      expect(res.content).toContain('[exit code: 0]');
+      expect(Date.now() - started).toBeLessThan(3_000);
+    },
+  );
+
   it('cancels a running command when aborted', async () => {
     const ac = new AbortController();
     const ctx = await toolContext(dir, { signal: ac.signal });

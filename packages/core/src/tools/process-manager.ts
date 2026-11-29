@@ -32,6 +32,8 @@ export function detectShell(
 }
 
 const MAX_BUFFER = 2 * 1024 * 1024;
+/** How long to wait for output after the shell exits before treating the command as finished. */
+const EXIT_DRAIN_MS = 500;
 
 export interface ManagedProcess {
   id: string;
@@ -158,6 +160,12 @@ export class ProcessManager {
       finish(127, null);
     });
     child.on('close', (code, sig) => finish(code, sig));
+    // 'close' waits for stdout/stderr to close, which never happens if a grandchild inherited
+    // them (a backgrounded `cmd &`, or a helper the first powershell.exe start leaves behind on
+    // Windows). Once the shell itself has exited, give the pipes a moment to drain, then finish.
+    child.on('exit', (code, sig) => {
+      setTimeout(() => finish(code, sig), EXIT_DRAIN_MS).unref();
+    });
     this.procs.set(id, proc);
     return proc;
   }
