@@ -1,8 +1,17 @@
 {
   "name": "nexcode",
   "version": "0.1.0",
-  "description": "Nexcode \u2014 a multi-provider AI coding agent for your terminal",
+  "description": "Nexcode — a multi-provider AI coding agent for your terminal",
   "license": "MIT",
+  "homepage": "https://github.com/Hungry-Coder-byte/nexcode#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hungry-Coder-byte/nexcode.git",
+    "directory": "apps/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/Hungry-Coder-byte/nexcode/issues"
+  },
   "type": "module",
   "bin": {
     "nexcode": "./dist/cli.js"
