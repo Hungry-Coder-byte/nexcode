@@ -46,6 +46,7 @@ module.exports = {
   ],
   npmRebuild: false,
   afterPack: 'scripts/after-pack.cjs',
+  afterSign: 'scripts/after-sign.cjs',
   artifactName: '${productName}-${version}-${os}-${arch}.${ext}',
   publish:
     owner && name ? [{ provider: 'github', owner, repo: name, releaseType: 'release' }] : null,
