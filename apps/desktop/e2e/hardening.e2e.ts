@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import axeCore from 'axe-core';
@@ -107,8 +107,11 @@ async function seed(
   return { home, userData, sessionId };
 }
 
-async function launchSeeded(messages: number): Promise<Launched> {
-  const s = await seed(messages);
+async function launchSeeded(
+  messages: number,
+  existing?: { home: string; userData: string },
+): Promise<Launched> {
+  const s = existing ?? (await seed(messages));
   const { _electron } = await import('@playwright/test');
   const { fileURLToPath } = await import('node:url');
   const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -122,6 +125,7 @@ async function launchSeeded(messages: number): Promise<Launched> {
       NEXCODE_HOME: s.home,
       NEXCODE_USER_DATA: s.userData,
       NODE_ENV: 'production',
+      NEXCODE_KEYCHAIN_SERVICE: 'nexcode-e2e',
     },
   });
   const page = await app.firstWindow();
@@ -221,4 +225,40 @@ test('Ollama not running is shown instead of failing silently', async () => {
     page.getByText(/Ollama is not running at http:\/\/127\.0\.0\.1:9/).first(),
   ).toBeVisible({ timeout: 30_000 });
   await expect(page.getByLabel('Send')).toBeVisible();
+});
+
+test('sidebar collapses from the button and shortcut, and stays collapsed after a restart', async () => {
+  ctx = await launchSeeded(2);
+  let { page } = ctx;
+  const nav = page.getByRole('navigation', { name: 'Projects and sessions' });
+  await page.getByRole('button', { name: /Long session/ }).click();
+  // The message box has no outline of its own when focused.
+  const composer = page.getByLabel('Message Nexcode');
+  await composer.focus();
+  expect(
+    await composer.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return [cs.outlineStyle, cs.borderTopWidth, cs.boxShadow];
+    }),
+  ).toEqual(['none', '0px', 'none']);
+  await page.getByRole('button', { name: 'Hide sidebar' }).click();
+  await expect(nav).toBeHidden();
+  await page.getByRole('button', { name: 'Show sidebar' }).click();
+  await expect(nav).toBeVisible();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+b' : 'Control+b');
+  await expect(nav).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible();
+  // The collapsed state is saved and restored on the next launch.
+  const settingsFile = path.join(ctx.home, '.nexcode', 'settings.json');
+  await expect
+    .poll(async () => /"sidebarCollapsed":\s*true/.test(await readFile(settingsFile, 'utf8')))
+    .toBe(true);
+  const dirs = { home: ctx.home, userData: ctx.userData };
+  await ctx.app.close();
+  ctx = await launchSeeded(2, dirs);
+  page = ctx.page;
+  await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Projects and sessions' })).toBeHidden();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+b' : 'Control+b');
+  await expect(page.getByRole('navigation', { name: 'Projects and sessions' })).toBeVisible();
 });

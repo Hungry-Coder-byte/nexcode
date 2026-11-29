@@ -57,6 +57,8 @@ export const SettingsSchema = z.object({
   /** Telemetry is off by default and Nexcode ships no telemetry endpoint. */
   telemetry: z.boolean().default(false),
   shortcuts: z.record(z.string(), z.string()).default({}),
+  /** Desktop app: whether the projects/sessions sidebar is collapsed. */
+  sidebarCollapsed: z.boolean().default(false),
   /**
    * Absolute project roots whose `.nexcode/settings.json` may *elevate* permissions (allow rules,
    * mode, extra directories, MCP servers, provider endpoints). Only honored from global settings.

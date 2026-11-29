@@ -19,6 +19,8 @@
   --fg: #0f172a;
   --fg-muted: #5b6472;
   --border: #e2e5ea;
+  --border-strong: #cfd4dc;
+  --composer-focus-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.08);
   color-scheme: light;
 }
 .dark {
@@ -28,6 +30,8 @@
   --fg: #e6e8ee;
   --fg-muted: #9aa3b2;
   --border: #252a35;
+  --border-strong: #353b48;
+  --composer-focus-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 18px rgb(0 0 0 / 0.35);
   color-scheme: dark;
 }
 
@@ -43,6 +47,21 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
+}
+
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-brand-500) 28%, transparent);
+}
+
+/* Thin, theme-aware scrollbars instead of the chunky platform defaults. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .titlebar-drag {
@@ -121,7 +140,25 @@ body {
   color: var(--fg-muted);
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-brand-500);
-  outline-offset: 2px;
+/* In the base layer so utilities (e.g. outline-none, focus-visible:outline-*) can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Composer: the textarea itself never shows a ring or border when focused; the surrounding
+ * container gets a soft cue instead so keyboard users still see where focus is.
+ */
+.composer-input,
+.composer-input:focus,
+.composer-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.composer:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: var(--composer-focus-shadow);
 }

@@ -285,6 +285,15 @@ export async function updateSettings(patch: SettingsInput): Promise<void> {
   }
 }
 
+/** Collapses or expands the sidebar now and saves the choice to global settings. */
+export function toggleSidebar(): void {
+  const cur = state.settings;
+  if (!cur) return;
+  const next = !cur.sidebarCollapsed;
+  setState({ settings: { ...cur, sidebarCollapsed: next } });
+  void updateSettings({ sidebarCollapsed: next });
+}
+
 export async function refreshSessions(): Promise<void> {
   const sessions = await guard(api().sessions.list());
   if (sessions) setState({ sessions });

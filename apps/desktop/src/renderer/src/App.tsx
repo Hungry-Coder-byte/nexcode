@@ -5,7 +5,7 @@ import { Chat } from './components/Chat';
 import { Onboarding } from './components/Onboarding';
 import { PermissionDialog } from './components/PermissionDialog';
 import { SettingsDialog } from './components/SettingsDialog';
-import { Sidebar } from './components/Sidebar';
+import { Sidebar, SidebarToggle } from './components/Sidebar';
 import { Button } from './components/ui/button';
 import logo from './logo.svg';
 import {
@@ -17,6 +17,7 @@ import {
   setState,
   stop,
   subscribeToMain,
+  toggleSidebar,
   useStore,
 } from './lib/store';
 import { DEFAULT_SHORTCUTS, matches } from './lib/shortcuts';
@@ -28,7 +29,13 @@ function useTheme(): 'light' | 'dark' {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = (): void => {
       const dark = theme === 'dark' || (theme === 'system' && mq.matches);
-      document.documentElement.classList.toggle('dark', dark);
+      const root = document.documentElement;
+      if (root.classList.contains('dark') === dark) return;
+      // Switch themes instantly: without this, every transition-colors element fades.
+      root.classList.add('theme-switching');
+      root.classList.toggle('dark', dark);
+      root.getBoundingClientRect(); // flush styles before transitions come back
+      requestAnimationFrame(() => root.classList.remove('theme-switching'));
     };
     apply();
     mq.addEventListener('change', apply);
@@ -68,6 +75,7 @@ function useShortcuts(): void {
           }
         });
       if (action === 'openSettings') setState({ settingsOpen: true });
+      if (action === 'toggleSidebar') toggleSidebar();
       if (action === 'toggleRightPanel') setState({ rightPanel: !st.rightPanel });
       if (action === 'focusComposer') window.dispatchEvent(new Event('nexcode:focus-composer'));
     };
@@ -80,14 +88,16 @@ function Empty() {
   const projects = useStore((s) => s.projects);
   return (
     <main className="flex flex-1 flex-col">
-      <div className="titlebar-drag h-11 shrink-0 border-b border-[var(--border)]" />
+      <div className="titlebar-drag flex h-11 shrink-0 items-center border-b border-[var(--border)] px-3">
+        <SidebarToggle />
+      </div>
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-        <img src={logo} alt="" className="h-12 w-12 opacity-90" />
-        <p className="text-base font-medium">Start a session</p>
-        <p className="max-w-sm text-sm text-[var(--fg-muted)]">
+        <img src={logo} alt="" className="mb-1 h-12 w-12 opacity-90" />
+        <p className="text-base font-semibold tracking-tight">Start a session</p>
+        <p className="max-w-sm text-sm leading-relaxed text-[var(--fg-muted)]">
           Pick a project in the sidebar and press + to start, or open another folder.
         </p>
-        <div className="flex gap-2">
+        <div className="mt-2 flex gap-2">
           {projects[0] && (
             <Button onClick={() => void newSession(projects[0]?.path ?? '')}>
               New session in {projects[0].name}

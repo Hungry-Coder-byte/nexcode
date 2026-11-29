@@ -2,7 +2,8 @@ export const DEFAULT_SHORTCUTS: Record<string, string> = {
   newSession: 'mod+n',
   openProject: 'mod+o',
   openSettings: 'mod+,',
-  toggleRightPanel: 'mod+b',
+  toggleSidebar: 'mod+b',
+  toggleRightPanel: 'mod+shift+b',
   focusComposer: 'mod+l',
 };
 
@@ -10,7 +11,8 @@ export const SHORTCUT_LABELS: Record<string, string> = {
   newSession: 'New session in current project',
   openProject: 'Open project folder',
   openSettings: 'Open settings',
-  toggleRightPanel: 'Toggle side panel',
+  toggleSidebar: 'Toggle sidebar',
+  toggleRightPanel: 'Toggle right panel',
   focusComposer: 'Focus the message box',
 };
 

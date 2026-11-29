@@ -28,6 +28,7 @@ export async function launch(opts: { executablePath?: string } = {}): Promise<La
       NEXCODE_HOME: home,
       NEXCODE_USER_DATA: userData,
       NODE_ENV: 'production',
+      NEXCODE_KEYCHAIN_SERVICE: 'nexcode-e2e',
     },
   });
   const page = await app.firstWindow();
