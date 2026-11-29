@@ -8,7 +8,5 @@ export default defineConfig({
     exclude: ['src/**/*.live.test.ts', 'src/**/*.perf.test.ts'],
     environment: 'node',
     passWithNoTests: true,
-    // The first PowerShell start on a cold Windows CI runner can take several seconds.
-    testTimeout: process.platform === 'win32' ? 30_000 : 5_000,
   },
 });

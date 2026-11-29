@@ -135,7 +135,7 @@ describe('agent loop', () => {
     );
     const started = Date.now();
     await run(agent, 'read both');
-    expect(Date.now() - started).toBeLessThan(process.platform === 'win32' ? 25_000 : 5_000);
+    expect(Date.now() - started).toBeLessThan(5_000);
     const toolMsg = provider.requests[1]?.messages.at(-1);
     expect(toolMsg?.content.map((p) => p.type === 'tool_result' && p.toolCallId)).toEqual([
       'p1',

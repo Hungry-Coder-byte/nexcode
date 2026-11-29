@@ -20,7 +20,6 @@ import {
   webFetchTool,
   writeFileTool,
 } from './tools/index.js';
-import { detectShell } from './tools/process-manager.js';
 import { createWorkspace, PathOutsideWorkspaceError, resolveInWorkspace } from './workspace.js';
 
 let dir: string;
@@ -198,14 +197,6 @@ const stderrAndExit3 =
     : 'echo oops >&2; exit 3';
 
 describe('shell', () => {
-  it('starts Windows PowerShell so it exits after the command', () => {
-    const ps = detectShell('win32');
-    expect(ps.file).toBe('powershell.exe');
-    expect(ps.args('echo hi')).toEqual(
-      expect.arrayContaining(['-NonInteractive', '-InputFormat', 'None', '-Command', 'echo hi']),
-    );
-  });
-
   it('runs commands in the workspace and streams output', async () => {
     const chunks: string[] = [];
     const ctx = await toolContext(dir, { onOutput: (c) => chunks.push(c) });
