@@ -20,17 +20,21 @@ describe('redact', () => {
 });
 
 describe('fixSpawnHelpers', () => {
-  it('restores the executable bit on node-pty spawn-helper files', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'nexcode-pty-'));
-    try {
-      await mkdir(path.join(dir, 'prebuilds', 'darwin-arm64'), { recursive: true });
-      const helper = path.join(dir, 'prebuilds', 'darwin-arm64', 'spawn-helper');
-      await writeFile(helper, 'x', { mode: 0o644 });
-      const fixed = (fixSpawnHelpers as (d: string) => string[])(dir);
-      expect(fixed).toEqual([helper]);
-      expect((await stat(helper)).mode & 0o111).not.toBe(0);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
+  // Windows has no POSIX executable bit (and the postinstall script exits early there).
+  it.skipIf(process.platform === 'win32')(
+    'restores the executable bit on node-pty spawn-helper files',
+    async () => {
+      const dir = await mkdtemp(path.join(os.tmpdir(), 'nexcode-pty-'));
+      try {
+        await mkdir(path.join(dir, 'prebuilds', 'darwin-arm64'), { recursive: true });
+        const helper = path.join(dir, 'prebuilds', 'darwin-arm64', 'spawn-helper');
+        await writeFile(helper, 'x', { mode: 0o644 });
+        const fixed = (fixSpawnHelpers as (d: string) => string[])(dir);
+        expect(fixed).toEqual([helper]);
+        expect((await stat(helper)).mode & 0o111).not.toBe(0);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });
