@@ -50,6 +50,7 @@ import type { Workspace } from './workspace.js';
 import { expandMentions } from './mentions.js';
 import { formatCheckReport, runChecks, type CheckSpec } from './checks.js';
 import { runHooks, type HookEvent, type HookOutcome, type Hooks } from './hooks.js';
+import type { BrowserSession } from './browser.js';
 
 /** How many times a Stop hook may send the agent back to work in one turn. */
 const MAX_STOP_CONTINUATIONS = 3;
@@ -139,6 +140,8 @@ export interface AgentOptions {
   maxTurns?: number;
   shellTimeoutMs?: number;
   maxOutputTokens?: number;
+  /** Headless browser for the `browser` tool; shared with sub-agents. */
+  browser?: BrowserSession | undefined;
   /** Shell commands run on agent events (see hooks.ts). */
   hooks?: Hooks | undefined;
   /** Set on sub-agents: file snapshots go to this (parent) turn, and `task` is not offered. */
@@ -902,6 +905,7 @@ export class Agent {
             ? undefined
             : (input, sub, onProgress) => this.runSubAgent(input, turnId, sub, onProgress),
           processes: this.processes,
+          browser: this.opts.browser,
           todos: {
             get: () => this.todos,
             set: (todos) => {

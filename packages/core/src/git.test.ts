@@ -87,40 +87,45 @@ describe('git helpers', () => {
     expect(branchNameFrom('   ')).toBe('nexcode/changes');
   });
 
-  it('creates worktrees on unique branches outside the repo, merges and removes them', async () => {
-    const data = await tempDir('nexcode-wt-data-');
-    try {
-      const a = await createWorktree(dir, data.dir, 'Add login form');
-      const b = await createWorktree(dir, data.dir, 'Add login form');
-      expect(a.branch).toBe('nexcode/add-login-form');
-      expect(b.branch).toBe('nexcode/add-login-form-2');
-      expect(a.path.startsWith(data.dir)).toBe(true);
-      expect((await gitInfo(a.path))?.branch).toBe(a.branch);
+  // ~20 git commands: slow on Windows runners, so a longer timeout than the 5 s default.
+  it(
+    'creates worktrees on unique branches outside the repo, merges and removes them',
+    { timeout: 30_000 },
+    async () => {
+      const data = await tempDir('nexcode-wt-data-');
+      try {
+        const a = await createWorktree(dir, data.dir, 'Add login form');
+        const b = await createWorktree(dir, data.dir, 'Add login form');
+        expect(a.branch).toBe('nexcode/add-login-form');
+        expect(b.branch).toBe('nexcode/add-login-form-2');
+        expect(a.path.startsWith(data.dir)).toBe(true);
+        expect((await gitInfo(a.path))?.branch).toBe(a.branch);
 
-      // Work in the worktree, commit, merge back into main.
-      await writeFile(path.join(a.path, 'login.txt'), 'form\n');
-      await commitFiles(a.path, ['login.txt'], 'Add login form');
-      expect(await mergeBranch(dir, a.branch)).toBe('main');
-      expect(await readFile(path.join(dir, 'login.txt'), 'utf8')).toBe('form\n');
+        // Work in the worktree, commit, merge back into main.
+        await writeFile(path.join(a.path, 'login.txt'), 'form\n');
+        await commitFiles(a.path, ['login.txt'], 'Add login form');
+        expect(await mergeBranch(dir, a.branch)).toBe('main');
+        expect(await readFile(path.join(dir, 'login.txt'), 'utf8')).toBe('form\n');
 
-      // A conflicting change is aborted and reported, leaving main untouched.
-      await writeFile(path.join(b.path, 'a.txt'), 'from worktree\n');
-      await commitFiles(b.path, ['a.txt'], 'Change a in worktree');
-      await writeFile(path.join(dir, 'a.txt'), 'from main\n');
-      await commitFiles(dir, ['a.txt'], 'Change a on main');
-      await expect(mergeBranch(dir, b.branch)).rejects.toThrow(/conflicts in a\.txt/);
-      expect(await sh(dir, 'status', '--porcelain')).toBe('');
-      expect(await readFile(path.join(dir, 'a.txt'), 'utf8')).toBe('from main\n');
+        // A conflicting change is aborted and reported, leaving main untouched.
+        await writeFile(path.join(b.path, 'a.txt'), 'from worktree\n');
+        await commitFiles(b.path, ['a.txt'], 'Change a in worktree');
+        await writeFile(path.join(dir, 'a.txt'), 'from main\n');
+        await commitFiles(dir, ['a.txt'], 'Change a on main');
+        await expect(mergeBranch(dir, b.branch)).rejects.toThrow(/conflicts in a\.txt/);
+        expect(await sh(dir, 'status', '--porcelain')).toBe('');
+        expect(await readFile(path.join(dir, 'a.txt'), 'utf8')).toBe('from main\n');
 
-      // Removing refuses uncommitted work unless forced.
-      await writeFile(path.join(b.path, 'wip.txt'), 'wip');
-      await expect(removeWorktree(dir, b.path)).rejects.toThrow();
-      await removeWorktree(dir, b.path, { force: true, deleteBranch: b.branch });
-      await removeWorktree(dir, a.path, { deleteBranch: a.branch });
-      expect(await sh(dir, 'worktree', 'list', '--porcelain')).not.toContain('nexcode/');
-      expect(await sh(dir, 'branch', '--list', 'nexcode/*')).toBe('');
-    } finally {
-      await data.cleanup();
-    }
-  });
+        // Removing refuses uncommitted work unless forced.
+        await writeFile(path.join(b.path, 'wip.txt'), 'wip');
+        await expect(removeWorktree(dir, b.path)).rejects.toThrow();
+        await removeWorktree(dir, b.path, { force: true, deleteBranch: b.branch });
+        await removeWorktree(dir, a.path, { deleteBranch: a.branch });
+        expect(await sh(dir, 'worktree', 'list', '--porcelain')).not.toContain('nexcode/');
+        expect(await sh(dir, 'branch', '--list', 'nexcode/*')).toBe('');
+      } finally {
+        await data.cleanup();
+      }
+    },
+  );
 });

@@ -1,7 +1,7 @@
 {
   "name": "nexcode",
   "version": "0.1.6",
-  "description": "Nexcode — a multi-provider AI coding agent for your terminal",
+  "description": "Nexcode \u2014 a multi-provider AI coding agent for your terminal",
   "license": "MIT",
   "homepage": "https://github.com/Hungry-Coder-byte/nexcode#readme",
   "repository": {
@@ -45,6 +45,7 @@
     "marked-terminal": "^8.0.1",
     "openai": "^7.65.0",
     "picomatch": "^4.0.7",
+    "playwright-core": "^1.65.1",
     "react": "^19.3.1",
     "turndown": "^7.2.5",
     "zod": "^4.6.7"

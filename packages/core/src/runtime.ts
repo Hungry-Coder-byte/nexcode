@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { ModelInfo, PermissionDecision, ProviderId, Session } from '@nexcode/shared';
 import { getProvider, type LLMProvider, type ProviderConfig } from '@nexcode/providers';
 import { Agent } from './agent.js';
+import { BrowserSession } from './browser.js';
 import { detectChecks } from './checks.js';
 import { buildSystemPrompt, gitStatus, readProjectInstructions } from './context.js';
 import type { SecretStore } from './credentials.js';
@@ -170,6 +171,7 @@ export async function createAgentSession(opts: AgentSessionOptions): Promise<Age
     await mcp.start(settings.mcpServers);
 
   const processes = new ProcessManager();
+  const browser = new BrowserSession(path.join(opts.dataDir, 'screenshots'));
   const [git, instructions] = await Promise.all([
     gitStatus(workspace.root),
     readProjectInstructions(workspace.root),
@@ -195,6 +197,7 @@ export async function createAgentSession(opts: AgentSessionOptions): Promise<Age
     systemPrompt,
     checks,
     hooks: settings.hooks,
+    browser,
     permissions,
     requestPermission: opts.requestPermission,
     tools: [...builtinTools(), ...mcp.tools()],
@@ -219,6 +222,7 @@ export async function createAgentSession(opts: AgentSessionOptions): Promise<Age
     mcp,
     async dispose() {
       processes.killAll();
+      await browser.close();
       await mcp.stop();
     },
   };

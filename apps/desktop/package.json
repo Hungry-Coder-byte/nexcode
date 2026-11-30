@@ -3,7 +3,7 @@
   "productName": "Nexcode",
   "version": "0.1.6",
   "private": true,
-  "description": "Nexcode desktop — a multi-provider AI coding agent",
+  "description": "Nexcode desktop \u2014 a multi-provider AI coding agent",
   "license": "MIT",
   "author": "Nexcode",
   "type": "module",
@@ -25,7 +25,8 @@
     "@vscode/ripgrep": "^1.18.0",
     "electron-log": "^5.4.4",
     "electron-updater": "^6.8.11",
-    "node-pty": "^1.1.0"
+    "node-pty": "^1.1.0",
+    "playwright-core": "^1.65.1"
   },
   "devDependencies": {
     "@monaco-editor/react": "^4.7.0",
