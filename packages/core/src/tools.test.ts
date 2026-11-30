@@ -189,8 +189,9 @@ describe('list_dir, glob, grep', () => {
   });
 });
 
-// The shell tool runs bash/zsh on macOS and Linux and Windows PowerShell 5.1 on Windows, which
-// has no `&&` or `>&2`; tests stick to syntax both understand or pick per platform.
+// The shell tool runs bash/zsh on macOS and Linux and PowerShell on Windows (pwsh, or Windows
+// PowerShell 5.1, which has no `&&`), neither of which has `>&2`; tests stick to syntax both
+// understand or pick per platform.
 const stderrAndExit3 =
   process.platform === 'win32'
     ? "[Console]::Error.WriteLine('oops'); exit 3"

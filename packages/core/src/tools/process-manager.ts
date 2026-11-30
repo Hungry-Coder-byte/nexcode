@@ -8,17 +8,55 @@ export interface ShellSpec {
   name: string;
 }
 
-/** zsh/bash on macOS & Linux (respecting $SHELL when it is one of them), PowerShell on Windows. */
+/**
+ * Prepended to every PowerShell command. Windows PowerShell 5.1 lists `$PSHOME\Modules` (where
+ * Microsoft.PowerShell.Utility/Management live) *last* in PSModulePath, and module auto-loading
+ * walks the path in order, analysing every module it meets until one exports the command. So the
+ * first `echo`/`pwd`/`sleep` of each process analyses every module installed in the user, Program
+ * Files and any extra paths before reaching the built-in one — on a machine with many modules (the
+ * GitHub Windows runner ships the whole Az suite on PSModulePath) that takes 20–30 s per command.
+ * Searching `$PSHOME\Modules` first makes built-in commands resolve immediately; other modules are
+ * still found, just after the built-ins. Only this process (and its children) sees the change.
+ */
+export const POWERSHELL_PRELUDE =
+  "$env:PSModulePath = (@(\"$PSHOME\\Modules\") + (($env:PSModulePath -split ';') -notlike \"$PSHOME\\Modules*\" -ne '')) -join ';'; ";
+
+function powershellSpec(file: string, name: string): ShellSpec {
+  return {
+    file,
+    name,
+    args: (c) => ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', POWERSHELL_PRELUDE + c],
+  };
+}
+
+/** Windows PowerShell 5.1, which every Windows install has. */
+export function windowsPowerShell(): ShellSpec {
+  return powershellSpec('powershell.exe', 'powershell');
+}
+
+function findOnWindowsPath(exe: string, env: NodeJS.ProcessEnv): string | undefined {
+  const key = Object.keys(env).find((k) => k.toLowerCase() === 'path');
+  const dirs = (key ? env[key] : undefined)?.split(';') ?? [];
+  for (const dir of dirs) {
+    if (!dir) continue;
+    const candidate = path.join(dir.replace(/^"|"$/g, ''), exe);
+    if (existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+/**
+ * zsh/bash on macOS & Linux (respecting $SHELL when it is one of them). On Windows, PowerShell 7
+ * (`pwsh`) when it is installed — faster to start, `&&`/`||`, UTF-8 output — else Windows
+ * PowerShell 5.1.
+ */
 export function detectShell(
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
 ): ShellSpec {
   if (platform === 'win32') {
-    return {
-      file: 'powershell.exe',
-      name: 'powershell',
-      args: (c) => ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', c],
-    };
+    const pwsh = findOnWindowsPath('pwsh.exe', env);
+    return pwsh ? powershellSpec(pwsh, 'pwsh') : windowsPowerShell();
   }
   const preferred = env.SHELL;
   if (preferred && ['zsh', 'bash'].includes(path.basename(preferred)) && existsSync(preferred)) {
