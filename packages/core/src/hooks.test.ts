@@ -73,11 +73,19 @@ describe('runHooks', () => {
     expect(r.feedback).toBe('no edits on Fridays');
     expect(r.warnings[0]).toContain('failed (exit 1)');
     const slow = await script('slow', `setTimeout(() => {}, 10000);`);
-    const t = await runHooks(hooks({ Stop: [{ command: slow, timeoutMs: 300 }] }), 'Stop', {
-      cwd: dir,
-      data: {},
-    });
+    // A compound command keeps the shell alive around node, as /bin/sh does on Linux: the
+    // timeout has to kill the whole process group, not just the shell.
+    const t0 = Date.now();
+    const t = await runHooks(
+      hooks({ Stop: [{ command: `${slow}; echo done`, timeoutMs: 300 }] }),
+      'Stop',
+      {
+        cwd: dir,
+        data: {},
+      },
+    );
     expect(t.warnings[0]).toContain('timed out');
+    expect(Date.now() - t0).toBeLessThan(3_000);
   });
 
   it('only runs project hooks from trusted projects', () => {

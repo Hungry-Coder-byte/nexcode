@@ -69,12 +69,26 @@ function runHook(
       env: { ...process.env, ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
+      // Own process group, so a timeout kills the command and not just the shell around it.
+      detached: process.platform !== 'win32',
     });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
+    let done = false;
     const kill = (): void => {
-      child.kill('SIGKILL');
+      if (child.pid === undefined || child.exitCode !== null) return;
+      if (process.platform === 'win32')
+        spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }).on(
+          'error',
+          () => undefined,
+        );
+      else
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+        } catch {
+          child.kill('SIGKILL');
+        }
     };
     const timer = setTimeout(() => {
       timedOut = true;
@@ -86,11 +100,16 @@ function runHook(
     child.on('error', (err) => {
       stderr += err.message;
     });
-    child.on('close', (code) => {
+    const finish = (code: number | null): void => {
+      if (done) return;
+      done = true;
       clearTimeout(timer);
       signal.removeEventListener('abort', kill);
       resolve({ code, stdout, stderr, timedOut });
-    });
+    };
+    child.on('close', (code) => finish(code));
+    // A background child may keep the pipes open after the shell exits; don't wait for it.
+    child.on('exit', (code) => setTimeout(() => finish(code), 300).unref());
     child.stdin.on('error', () => undefined);
     child.stdin.end(payload);
   });
