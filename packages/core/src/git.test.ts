@@ -30,6 +30,8 @@ describe('git helpers', () => {
     await sh(dir, 'config', 'user.email', 'test@example.com');
     await sh(dir, 'config', 'user.name', 'Test');
     await sh(dir, 'config', 'commit.gpgsign', 'false');
+    // Keep file contents byte-for-byte on Windows runners (no CRLF conversion).
+    await sh(dir, 'config', 'core.autocrlf', 'false');
     await writeFile(path.join(dir, 'a.txt'), 'a\n');
     await writeFile(path.join(dir, 'b.txt'), 'b\n');
     await sh(dir, 'add', '.');
