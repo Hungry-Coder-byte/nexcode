@@ -169,7 +169,8 @@ export type ToolDefinition = z.infer<typeof ToolDefinitionSchema>;
 /* Permissions                                                         */
 /* ------------------------------------------------------------------ */
 
-export const PermissionModeSchema = z.enum(['ask', 'auto-edit', 'full-auto']);
+/** `plan` is read-only: the agent investigates and proposes a plan without changing anything. */
+export const PermissionModeSchema = z.enum(['plan', 'ask', 'auto-edit', 'full-auto']);
 export type PermissionMode = z.infer<typeof PermissionModeSchema>;
 
 export const PermissionDecisionSchema = z.enum(['allow_once', 'allow_always', 'deny']);

@@ -76,7 +76,7 @@ const program = new Command()
     'provider to use (anthropic, openai, gemini, ollama, openai-compatible)',
   )
   .option('-m, --model <id>', 'model to use')
-  .option('--mode <mode>', 'permission mode: ask, auto-edit, full-auto', parseMode)
+  .option('--mode <mode>', 'permission mode: plan, ask, auto-edit, full-auto', parseMode)
   .option('-r, --resume <sessionId>', 'resume a previous session')
   .option('-C, --cwd <dir>', 'workspace folder (defaults to the current directory)')
   .option('--json', 'with -p: print agent events as JSON lines')

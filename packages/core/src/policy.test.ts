@@ -45,7 +45,7 @@ afterEach(async () => cleanup());
 
 describe('permission rules', () => {
   const policy = (
-    mode: 'ask' | 'auto-edit' | 'full-auto',
+    mode: 'plan' | 'ask' | 'auto-edit' | 'full-auto',
     allow: string[] = [],
     deny: string[] = [],
   ) => new PermissionPolicy({ mode, allow, deny, workspaceRoot: '/ws' });
@@ -68,6 +68,10 @@ describe('permission rules', () => {
     expect(policy('auto-edit').check(writeFileTool, edit).decision).toBe('allow');
     expect(policy('auto-edit').check(shellTool, cmd).decision).toBe('ask');
     expect(policy('full-auto').check(shellTool, cmd).decision).toBe('allow');
+    // Plan mode is read-only, even when an allow rule would otherwise apply.
+    expect(policy('plan').check(readFileTool, { path: 'a' }).decision).toBe('allow');
+    expect(policy('plan').check(writeFileTool, edit).decision).toBe('deny');
+    expect(policy('plan', ['shell(ls)']).check(shellTool, cmd).decision).toBe('deny');
     expect(policy('ask').check(webFetchTool, { url: 'https://x.dev' }).decision).toBe('ask');
   });
 

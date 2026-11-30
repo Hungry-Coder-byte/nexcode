@@ -284,3 +284,18 @@ test('@-mentions: pick a file with the keyboard and it is attached to the messag
   // The file contents go to the model, not into the visible message.
   await expect(page.getByText('export const fee = 42;')).toHaveCount(0);
 });
+
+test('plan mode: switch to Plan, then implement the plan in Ask mode', async () => {
+  ctx = await launchSeeded(2);
+  const { page } = ctx;
+  await page.getByRole('button', { name: /Long session/ }).click();
+  const plan = page.getByRole('radio', { name: 'Plan' });
+  await plan.click();
+  await expect(plan).toHaveAttribute('aria-checked', 'true');
+  const actions = page.getByRole('group', { name: 'Plan actions' });
+  await expect(actions).toBeVisible();
+  await actions.getByRole('button', { name: 'Implement, ask first' }).click();
+  await expect(page.getByRole('radio', { name: 'Ask' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('The plan looks good. Go ahead and implement it.')).toBeVisible();
+  await expect(actions).toBeHidden();
+});

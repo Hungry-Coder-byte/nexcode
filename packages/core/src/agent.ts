@@ -27,6 +27,7 @@ import {
   budgetFor,
   compactionSplit,
   estimateTokens,
+  PLAN_MODE_INSTRUCTIONS,
   shouldCompact,
   SUMMARY_INSTRUCTIONS,
   transcriptForSummary,
@@ -44,6 +45,9 @@ import {
 } from './tools/types.js';
 import type { Workspace } from './workspace.js';
 import { expandMentions } from './mentions.js';
+
+/** Tool kinds offered to the model in plan mode (network tools still ask before fetching). */
+const PLAN_MODE_KINDS = new Set<AnyTool['kind']>(['read', 'meta', 'network']);
 
 export type DoneReason = 'completed' | 'max_turns' | 'aborted' | 'error' | 'refusal' | 'max_tokens';
 
@@ -420,13 +424,21 @@ export class Agent {
       if (text) parts.push({ type: 'text', text });
       text = '';
     };
+    // Plan mode only offers tools that can't change anything; the policy also denies the rest.
+    const planning = this.opts.permissions.mode === 'plan';
     const stream = this.opts.provider.stream(
       {
         config: this.opts.providerConfig,
         model: this.opts.model.id,
-        system: this.opts.systemPrompt,
+        system: planning
+          ? `${this.opts.systemPrompt}\n\n${PLAN_MODE_INSTRUCTIONS}`
+          : this.opts.systemPrompt,
         messages: this.messages,
-        tools: this.opts.model.supportsTools ? this.opts.tools.map(toToolDefinition) : [],
+        tools: this.opts.model.supportsTools
+          ? this.opts.tools
+              .filter((t) => !planning || PLAN_MODE_KINDS.has(t.kind))
+              .map(toToolDefinition)
+          : [],
         maxOutputTokens: this.opts.maxOutputTokens ?? maxOutputTokens,
       },
       signal,

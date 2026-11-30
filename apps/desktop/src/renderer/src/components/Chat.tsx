@@ -7,6 +7,7 @@ import {
   FileText,
   Folder,
   ImagePlus,
+  ListChecks,
   Loader2,
   PanelRight,
   RotateCcw,
@@ -377,7 +378,40 @@ function ModelPicker({ s }: { s: SessionState }) {
   );
 }
 
+/**
+ * After the agent answers in plan mode: approve the plan by leaving plan mode and asking it to
+ * carry the plan out, either asking before each change or editing files freely.
+ */
+function PlanActions({ s }: { s: SessionState }) {
+  const last = s.messages.at(-1);
+  if (s.running || s.mode !== 'plan' || last?.role !== 'assistant') return null;
+  if (!last.content.some((p) => p.type === 'text' && p.text.trim())) return null;
+  const implement = (mode: PermissionMode): void =>
+    void setMode(s.id, mode).then(() =>
+      send(s.id, [{ type: 'text', text: 'The plan looks good. Go ahead and implement it.' }]),
+    );
+  return (
+    <div
+      role="group"
+      aria-label="Plan actions"
+      className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/5 px-3 py-2"
+    >
+      <ListChecks size={14} className="text-sky-600 dark:text-sky-400" />
+      <span className="mr-auto text-xs text-[var(--fg-muted)]">
+        Happy with this plan? Nexcode leaves plan mode and starts making the changes.
+      </span>
+      <Button size="sm" variant="outline" onClick={() => implement('ask')}>
+        Implement, ask first
+      </Button>
+      <Button size="sm" onClick={() => implement('auto-edit')}>
+        Implement with auto-edit
+      </Button>
+    </div>
+  );
+}
+
 const MODES: { id: PermissionMode; label: string; hint: string }[] = [
+  { id: 'plan', label: 'Plan', hint: 'Read-only: investigate and propose a plan, change nothing' },
   { id: 'ask', label: 'Ask', hint: 'Ask before edits and commands' },
   { id: 'auto-edit', label: 'Auto-edit', hint: 'Edit files freely, ask before commands' },
   { id: 'full-auto', label: 'Full auto', hint: 'Run everything (dangerous commands still ask)' },
@@ -536,7 +570,9 @@ function Composer({ s }: { s: SessionState }) {
                       ? 'bg-red-500/15 text-red-700 dark:text-red-300'
                       : m.id === 'auto-edit'
                         ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'bg-[var(--bg-muted)] font-medium'
+                        : m.id === 'plan'
+                          ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                          : 'bg-[var(--bg-muted)] font-medium'
                     : 'text-[var(--fg-muted)] hover:text-[var(--fg)]',
                 )}
               >
@@ -643,6 +679,7 @@ export function Chat({ s }: { s: SessionState }) {
           {s.messages.map((m) => (
             <MessageRow key={m.id} m={m} s={s} canUndo={!s.running && turnIds.has(m.id)} />
           ))}
+          <PlanActions s={s} />
           {s.running && (
             <div className="py-1.5">
               {s.liveText && <Markdown text={s.liveText} />}

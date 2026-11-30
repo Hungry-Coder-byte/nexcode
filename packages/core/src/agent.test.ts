@@ -38,7 +38,7 @@ const MODEL: ModelInfo = {
 async function makeAgent(
   script: Script,
   opts: {
-    mode?: 'ask' | 'auto-edit' | 'full-auto';
+    mode?: 'plan' | 'ask' | 'auto-edit' | 'full-auto';
     approve?: (r: PermissionRequest) => PermissionDecision | Promise<PermissionDecision>;
     store?: SessionStore;
     model?: ModelInfo;
@@ -175,6 +175,32 @@ describe('agent loop', () => {
     );
     await run(agent, 'go');
     expect(prompts.map((p) => p.toolName)).toEqual(['shell']);
+  });
+
+  it('plan mode offers only read-only tools, adds plan instructions and changes nothing', async () => {
+    const { agent, provider, prompts } = await makeAgent(
+      (_r, i) =>
+        i === 0
+          ? toolTurn([['c1', 'write_file', { path: 'planned.txt', content: 'x' }]])
+          : textEvents('1. Change X'),
+      { mode: 'plan' },
+    );
+    const events = await run(agent, 'plan it');
+    const offered = provider.requests[0]?.tools?.map((t) => t.name) ?? [];
+    expect(offered).toContain('read_file');
+    expect(offered).not.toContain('write_file');
+    expect(offered).not.toContain('shell');
+    expect(provider.requests[0]?.system).toContain('# Plan mode');
+    // Even if the model calls an edit tool anyway, it is denied without asking.
+    expect(prompts).toEqual([]);
+    const result = events.find((e) => e.type === 'tool_result');
+    expect(result?.type === 'tool_result' && result.content).toMatch(/Plan mode is read-only/);
+    await expect(readFile(path.join(dir, 'planned.txt'), 'utf8')).rejects.toThrow();
+    // Leaving plan mode restores the full tool set.
+    agent.permissions.mode = 'ask';
+    await run(agent, 'now do it');
+    expect(provider.requests.at(-1)?.tools?.map((t) => t.name)).toContain('write_file');
+    expect(provider.requests.at(-1)?.system).not.toContain('# Plan mode');
   });
 
   it('reports invalid arguments and unknown tools back to the model', async () => {
