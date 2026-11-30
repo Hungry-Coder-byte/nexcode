@@ -342,6 +342,24 @@ export function registerIpc(deps: {
   handle('files:revert', z.tuple([id, z.string().min(1)]), (sid, p) => engine.revertFile(sid, p));
   handle('files:accept', z.tuple([id, z.string().min(1)]), (sid, p) => engine.acceptFile(sid, p));
 
+  // ---- git (only files the session changed; the user confirms every commit) ----
+  handle('git:state', z.tuple([id]), (sid) => engine.gitState(sid));
+  handle('git:draft-message', z.tuple([id, z.array(z.string().min(1)).max(500)]), (sid, files) =>
+    engine.draftCommitMessage(sid, files),
+  );
+  handle(
+    'git:commit',
+    z.tuple([
+      id,
+      z.object({
+        absPaths: z.array(z.string().min(1)).min(1).max(500),
+        message: z.string().min(1).max(20_000),
+        branch: z.string().min(1).max(200).optional(),
+      }),
+    ]),
+    (sid, input) => engine.commit(sid, input),
+  );
+
   // ---- terminal ----
   handle(
     'terminal:create',

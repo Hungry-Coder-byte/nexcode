@@ -1,4 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
 import {
   createAgentSession,
   displayPath,
@@ -12,11 +13,19 @@ import {
   type AgentEvent,
   type AgentSession,
   type TodoItem,
+  branchNameFrom,
+  changedPaths,
+  COMMIT_MESSAGE_INSTRUCTIONS,
+  commitFiles,
+  createBranch,
+  diffFor,
+  gitInfo,
+  recentSubjects,
 } from '@nexcode/core';
 import { getProvider } from '@nexcode/providers';
 import type { ContentPart, PermissionDecision, PermissionMode, ProviderId } from '@nexcode/shared';
 import { errorMessage, newId } from '@nexcode/shared';
-import type { ChangedFile, PermissionPrompt, SessionView } from '../shared/ipc.js';
+import type { ChangedFile, GitState, PermissionPrompt, SessionView } from '../shared/ipc.js';
 import { logger } from './logger.js';
 import { dataDir, homeDir } from './paths.js';
 
@@ -268,6 +277,60 @@ export class Engine {
       absPath,
     );
     if (!ok) throw new Error('This file has no checkpoint in this session.');
+  }
+
+  async gitState(sessionId: string): Promise<GitState> {
+    const entry = await this.load(sessionId);
+    const info = await gitInfo(entry.s.workspace.root);
+    const suggestedBranch = branchNameFrom(entry.s.session.title);
+    if (!info) return { repo: false, changed: [], suggestedBranch };
+    const files = (await this.changedFiles(sessionId)).map((f) => f.absPath);
+    const changed = new Set(await changedPaths(info.root, files));
+    return {
+      repo: true,
+      branch: info.branch,
+      changed: files.filter((f) =>
+        changed.has(path.relative(info.root, f).split(path.sep).join('/')),
+      ),
+      suggestedBranch,
+    };
+  }
+
+  async draftCommitMessage(sessionId: string, absPaths: string[]): Promise<string> {
+    const entry = await this.load(sessionId);
+    const info = await gitInfo(entry.s.workspace.root);
+    if (!info) throw new Error('This project is not a git repository.');
+    const [diff, subjects] = await Promise.all([
+      diffFor(info.root, await this.sessionFiles(sessionId, absPaths)),
+      recentSubjects(info.root),
+    ]);
+    if (!diff.trim()) throw new Error('There are no changes to describe.');
+    const prompt = `${subjects.length ? `Recent commit subjects in this repository:\n${subjects.join('\n')}\n\n` : ''}Diff to describe:\n${diff}`;
+    const text = await entry.s.agent.complete(COMMIT_MESSAGE_INSTRUCTIONS, prompt);
+    return text.replace(/^```[a-z]*\n?|\n?```$/g, '').trim();
+  }
+
+  async commit(
+    sessionId: string,
+    input: { absPaths: string[]; message: string; branch?: string | undefined },
+  ): Promise<{ hash: string; branch: string | undefined }> {
+    const entry = await this.load(sessionId);
+    if (entry.s.agent.isRunning) throw new Error('Wait for the agent to finish before committing.');
+    const info = await gitInfo(entry.s.workspace.root);
+    if (!info) throw new Error('This project is not a git repository.');
+    const files = await this.sessionFiles(sessionId, input.absPaths);
+    if (input.branch && input.branch !== info.branch) await createBranch(info.root, input.branch);
+    const hash = await commitFiles(info.root, files, input.message);
+    logger.info(`committed ${hash} (${String(files.length)} files) in ${info.root}`);
+    return { hash, branch: input.branch ?? info.branch };
+  }
+
+  /** Keeps only paths this session changed, so a commit can't reach unrelated files. */
+  private async sessionFiles(sessionId: string, absPaths: string[]): Promise<string[]> {
+    const own = new Set((await this.changedFiles(sessionId)).map((f) => f.absPath));
+    const files = absPaths.filter((p) => own.has(p));
+    if (!files.length) throw new Error('Select at least one file changed in this session.');
+    return files;
   }
 
   async acceptFile(sessionId: string, absPath: string): Promise<void> {

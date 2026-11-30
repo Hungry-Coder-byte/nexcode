@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -33,6 +34,7 @@ test('first run shows onboarding with providers and coming-soon entries', async 
     'agent',
     'app',
     'files',
+    'git',
     'mcp',
     'projects',
     'providers',
@@ -122,6 +124,69 @@ test('terminal panel runs a real shell and the agent tools work in a project', a
     await term.click();
     await page.keyboard.type('echo nexcode-$((6*7)) && rg -l find-the-needle .\n');
     await expect(term).toContainText('nexcode-42', { timeout: 20_000 });
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+});
+
+test('commit from the Diff panel: the model drafts the message, only session files are committed', async () => {
+  const model = await ollamaModel();
+  test.skip(!model, 'Ollama is not running or the e2e model is not installed (set OLLAMA_MODEL).');
+  test.setTimeout(600_000);
+  const project = await realpath(await mkdtemp(path.join(os.tmpdir(), 'nexcode-e2e-git-')));
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();
+  try {
+    git('init', '--quiet', '--initial-branch=main');
+    git('config', 'user.email', 'e2e@example.com');
+    git('config', 'user.name', 'E2E');
+    git('config', 'commit.gpgsign', 'false');
+    await writeFile(path.join(project, 'README.md'), '# demo\n');
+    git('add', '.');
+    git('commit', '--quiet', '-m', 'Initial commit');
+    // An unrelated local change that must not end up in the commit.
+    await writeFile(path.join(project, 'notes.txt'), 'private notes\n');
+
+    ctx = await start();
+    const { page, app } = ctx;
+    await expect(page.getByText(/Detected — \d+ local model/)).toBeVisible();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('Provider', { exact: true }).selectOption('ollama');
+    await page.getByLabel('Model', { exact: true }).selectOption(model ?? '');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await stubFolderDialog(app, project);
+    await page.getByRole('button', { name: 'Choose project folder' }).click();
+    await page.getByRole('radio', { name: 'Auto-edit' }).click();
+    await page
+      .getByLabel('Message Nexcode')
+      .fill(
+        "Create a file named greeting.txt containing exactly the text 'hello world' using the write_file tool. Do nothing else.",
+      );
+    await page.getByLabel('Message Nexcode').press('Enter');
+    await expect
+      .poll(async () => readFile(path.join(project, 'greeting.txt'), 'utf8').catch(() => ''), {
+        timeout: 240_000,
+      })
+      .toBe('hello world');
+    await expect(page.getByLabel('Send')).toBeVisible({ timeout: 240_000 });
+
+    await page.getByRole('tab', { name: 'Diff' }).click();
+    await page.getByRole('button', { name: /^Commit 1$/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Commit changes' });
+    await expect(dialog).toContainText('greeting.txt');
+    await expect(dialog).not.toContainText('notes.txt');
+    const message = dialog.getByLabel('Message');
+    await expect(message).not.toHaveValue('', { timeout: 180_000 });
+    const drafted = await message.inputValue();
+    await dialog.getByRole('checkbox', { name: 'Commit on a new branch' }).check();
+    await dialog.getByRole('button', { name: 'Commit 1 file' }).click();
+    await expect(dialog).toBeHidden();
+
+    expect(git('branch', '--show-current')).toMatch(/^nexcode\//);
+    expect(git('log', '-1', '--format=%B')).toBe(drafted.trim());
+    expect(git('show', '--name-only', '--format=', 'HEAD')).toBe('greeting.txt');
+    expect(git('status', '--porcelain')).toBe('?? notes.txt');
+    await expect(page.getByRole('button', { name: /^Commit/ })).toBeDisabled();
   } finally {
     await rm(project, { recursive: true, force: true });
   }

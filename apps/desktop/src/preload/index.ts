@@ -78,6 +78,11 @@ const api: NexcodeApi = {
     revert: invoke('files:revert'),
     accept: invoke('files:accept'),
   },
+  git: {
+    state: invoke('git:state'),
+    draftMessage: invoke('git:draft-message'),
+    commit: invoke('git:commit'),
+  },
   terminal: {
     create: invoke('terminal:create'),
     write: (id, data) => ipcRenderer.send('terminal:write', id, data),

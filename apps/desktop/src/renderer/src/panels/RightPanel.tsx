@@ -22,6 +22,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { ChangedFile, DirEntry } from '../../../shared/ipc';
+import { CommitBar } from '@/components/CommitDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -72,6 +73,7 @@ function DiffPanel({ s }: { s: SessionState }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <CommitBar s={s} files={files} onCommitted={() => void load()} />
       <ul
         className="max-h-44 shrink-0 overflow-y-auto border-b border-[var(--border)] p-1"
         aria-label="Changed files"
