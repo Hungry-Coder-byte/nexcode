@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type { McpServerConfig } from '@nexcode/core';
 import type { ModelInfo, PermissionMode, ProviderId } from '@nexcode/shared';
-import { guard, setState, updateSettings, useStore } from '@/lib/store';
+import { guard, setState, startUpdate, updateSettings, useStore } from '@/lib/store';
 import { DEFAULT_SHORTCUTS, SHORTCUT_LABELS } from '@/lib/shortcuts';
 import { ProviderCard } from './ProviderSetup';
 import { Button } from './ui/button';
@@ -583,14 +583,20 @@ function DataAndAbout() {
           >
             <RefreshCw size={13} /> Check for updates
           </Button>
+          {update.state === 'available' && (
+            <Button size="sm" onClick={startUpdate}>
+              Update to {update.version}
+            </Button>
+          )}
           {update.state === 'downloaded' && (
-            <Button size="sm" onClick={() => void window.nexcode.app.installUpdate()}>
+            <Button size="sm" onClick={startUpdate}>
               Restart to update to {update.version}
             </Button>
           )}
           <span className="text-xs text-[var(--fg-muted)]">
             {update.state === 'checking' && 'Checking…'}
-            {update.state === 'available' && `Downloading ${update.version}…`}
+            {update.state === 'available' &&
+              `Version ${update.version} is available. Nexcode restarts after the download.`}
             {update.state === 'downloading' && `Downloading… ${String(update.percent)}%`}
             {update.state === 'not-available' && 'You are on the latest version.'}
             {update.state === 'error' && `Update error: ${update.message}`}

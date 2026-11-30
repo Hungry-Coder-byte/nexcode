@@ -461,19 +461,49 @@ export async function renameSession(id: string, title: string): Promise<void> {
   await refreshSessions();
 }
 
-let notifiedUpdate: string | undefined;
+let offeredUpdate: string | undefined;
+let updating = false;
+const UPDATE_TOAST = 'nexcode-update';
 
-/** Tracks update status and announces a downloaded update once per version. */
+/** Starts the download the user asked for; Nexcode restarts into the new version when done. */
+export function startUpdate(): void {
+  updating = true;
+  toast.loading('Downloading the update…', { id: UPDATE_TOAST, duration: Infinity });
+  void api().app.installUpdate();
+}
+
+/**
+ * Tracks update status. A new version is offered once per version and session; nothing downloads
+ * until the user picks "Update", after which progress and errors are shown in the same notice.
+ */
 function applyUpdate(update: UpdateStatus): void {
   setState({ update });
-  if (update.state !== 'downloaded' || notifiedUpdate === update.version) return;
-  notifiedUpdate = update.version;
-  toast(`Nexcode ${update.version} is ready`, {
-    id: 'nexcode-update',
-    description: 'Restart now to update, or it installs the next time you quit.',
-    duration: Infinity,
-    action: { label: 'Restart', onClick: () => void api().app.installUpdate() },
-  });
+  if (update.state === 'available' && !updating && offeredUpdate !== update.version) {
+    offeredUpdate = update.version;
+    toast(`Nexcode ${update.version} is available`, {
+      id: UPDATE_TOAST,
+      description: 'Download and install it now? Nexcode restarts when the update is ready.',
+      duration: Infinity,
+      action: { label: 'Update', onClick: startUpdate },
+      cancel: { label: 'Later', onClick: () => undefined },
+    });
+    return;
+  }
+  if (!updating) return;
+  if (update.state === 'downloading')
+    toast.loading(`Downloading the update… ${String(update.percent)}%`, {
+      id: UPDATE_TOAST,
+      duration: Infinity,
+    });
+  else if (update.state === 'downloaded')
+    toast.loading(`Restarting into Nexcode ${update.version}…`, {
+      id: UPDATE_TOAST,
+      duration: Infinity,
+    });
+  else if (update.state === 'error') {
+    updating = false;
+    toast.error(`The update failed: ${update.message}`, { id: UPDATE_TOAST, duration: 10_000 });
+  }
 }
 
 export function subscribeToMain(): () => void {
