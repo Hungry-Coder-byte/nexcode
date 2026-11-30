@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -307,4 +308,42 @@ test('cost: the composer shows the session cost, free for local models', async (
   await expect(page.getByLabel('Session cost $0.00')).toBeVisible();
   await page.getByRole('tab', { name: 'Usage' }).click();
   await expect(page.getByText('Estimated cost').first()).toBeVisible();
+});
+
+test('worktrees: start a session in a worktree, then remove it with its branch', async () => {
+  ctx = await launchSeeded(2);
+  const { page } = ctx;
+  const root = project ?? '';
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  git('init', '--quiet', '--initial-branch=main');
+  git('config', 'user.email', 'e2e@example.com');
+  git('config', 'user.name', 'E2E');
+  git('config', 'commit.gpgsign', 'false');
+  await writeFile(path.join(root, 'README.md'), '# demo\n');
+  git('add', '.');
+  git('commit', '--quiet', '-m', 'Initial commit');
+
+  await page.getByRole('button', { name: /New session in a worktree of/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'New session in a worktree' });
+  await dialog.getByLabel('Worktree task name').fill('Add login form');
+  await expect(dialog).toContainText('nexcode/add-login-form');
+  await dialog.getByRole('button', { name: 'Create worktree' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel('Worktree on branch nexcode/add-login-form')).toBeVisible();
+  expect(git('worktree', 'list')).toContain('[nexcode/add-login-form]');
+  // The session works inside the worktree, not the project folder.
+  await expect(page.getByRole('main', { name: 'Chat' })).toContainText('add-login-form');
+
+  const row = page.getByRole('listitem').filter({ has: page.getByLabel(/Worktree on branch/) });
+  await row.hover();
+  await row.getByRole('button', { name: /Actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Remove worktree…' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Remove worktree?' });
+  await confirm.getByLabel(/Also delete the branch/).check();
+  await confirm.getByRole('button', { name: 'Remove worktree' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.getByLabel(/Worktree on branch/)).toHaveCount(0);
+  expect(git('worktree', 'list')).not.toContain('nexcode/');
+  expect(git('branch', '--list', 'nexcode/*')).toBe('');
 });

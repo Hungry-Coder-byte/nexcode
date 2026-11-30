@@ -335,7 +335,7 @@ function ModelPicker({ s }: { s: SessionState }) {
         <Button
           variant="ghost"
           size="sm"
-          className="min-w-0 shrink"
+          className="min-w-[4.5rem] shrink"
           aria-label="Choose model"
           title={`${current?.displayName ?? s.model.providerId} · ${s.model.id}`}
           disabled={s.running}
@@ -437,11 +437,26 @@ function PlanActions({ s }: { s: SessionState }) {
   );
 }
 
-const MODES: { id: PermissionMode; label: string; hint: string }[] = [
-  { id: 'plan', label: 'Plan', hint: 'Read-only: investigate and propose a plan, change nothing' },
-  { id: 'ask', label: 'Ask', hint: 'Ask before edits and commands' },
-  { id: 'auto-edit', label: 'Auto-edit', hint: 'Edit files freely, ask before commands' },
-  { id: 'full-auto', label: 'Full auto', hint: 'Run everything (dangerous commands still ask)' },
+const MODES: { id: PermissionMode; label: string; short: string; hint: string }[] = [
+  {
+    id: 'plan',
+    label: 'Plan',
+    short: 'Plan',
+    hint: 'Read-only: investigate and propose a plan, change nothing',
+  },
+  { id: 'ask', label: 'Ask', short: 'Ask', hint: 'Ask before edits and commands' },
+  {
+    id: 'auto-edit',
+    label: 'Auto-edit',
+    short: 'Edit',
+    hint: 'Edit files freely, ask before commands',
+  },
+  {
+    id: 'full-auto',
+    label: 'Full auto',
+    short: 'Auto',
+    hint: 'Run everything (dangerous commands still ask)',
+  },
 ];
 
 interface Attachment {
@@ -466,7 +481,7 @@ function SessionCost({ s }: { s: SessionState }) {
     .join('\n');
   return (
     <span
-      className="whitespace-nowrap text-[10px] tabular-nums text-[var(--fg-muted)]"
+      className="hidden whitespace-nowrap text-[10px] tabular-nums text-[var(--fg-muted)] @sm:inline"
       title={title}
       aria-label={`Session cost ${unknown && cost.usd === 0 ? 'unknown' : formatUsd(cost.usd)}`}
     >
@@ -629,8 +644,11 @@ function Composer({ s }: { s: SessionState }) {
                           : 'bg-[var(--bg-muted)] font-medium'
                     : 'text-[var(--fg-muted)] hover:text-[var(--fg)]',
                 )}
+                aria-label={m.label}
               >
-                {m.label}
+                {/* Short labels when the composer is narrow, so the send button stays inside. */}
+                <span className="@md:hidden">{m.short}</span>
+                <span className="hidden @md:inline">{m.label}</span>
               </button>
             ))}
           </div>

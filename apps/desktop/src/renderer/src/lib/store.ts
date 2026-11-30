@@ -388,6 +388,7 @@ export async function newSession(
   cwd: string,
   providerId?: ProviderId,
   modelId?: string,
+  worktree?: string,
 ): Promise<string | undefined> {
   const st = getState();
   const pid = providerId ?? st.settings?.defaultProvider;
@@ -398,7 +399,7 @@ export async function newSession(
     return undefined;
   }
   const v = await guard(
-    api().sessions.create({ cwd, providerId: pid, modelId: mid }),
+    api().sessions.create({ cwd, providerId: pid, modelId: mid, worktree }),
     'Could not start a session',
   );
   if (!v) return undefined;
@@ -472,6 +473,29 @@ export async function deleteSession(id: string): Promise<void> {
     return { states, activeId: s.activeId === id ? undefined : s.activeId };
   });
   await refreshSessions();
+}
+
+export async function mergeWorktree(id: string): Promise<void> {
+  const r = await guard(api().sessions.mergeWorktree(id), 'Could not merge');
+  if (r) toast.success(`Merged into ${r.into}`);
+}
+
+export async function removeWorktree(
+  id: string,
+  opts: { force: boolean; deleteBranch: boolean },
+): Promise<boolean> {
+  try {
+    await api().sessions.removeWorktree(id, opts);
+  } catch (err) {
+    toast.error(errorText(err));
+    return false;
+  }
+  setState((s) => {
+    const states = Object.fromEntries(Object.entries(s.states).filter(([k]) => k !== id));
+    return { states, activeId: s.activeId === id ? undefined : s.activeId };
+  });
+  await refreshSessions();
+  return true;
 }
 
 export async function renameSession(id: string, title: string): Promise<void> {

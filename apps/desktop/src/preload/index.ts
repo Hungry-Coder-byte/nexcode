@@ -50,6 +50,8 @@ const api: NexcodeApi = {
     trust: invoke('projects:trust'),
   },
   sessions: {
+    mergeWorktree: invoke('sessions:merge-worktree'),
+    removeWorktree: invoke('sessions:remove-worktree'),
     list: invoke('sessions:list'),
     create: invoke('sessions:create'),
     open: invoke('sessions:open'),

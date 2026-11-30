@@ -2,6 +2,10 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
+  FolderX,
+  GitBranch,
+  GitBranchPlus,
+  GitMerge,
   FolderPlus,
   MoreHorizontal,
   PanelLeftClose,
@@ -21,9 +25,11 @@ import {
   deleteSession,
   getState,
   guard,
+  mergeWorktree,
   newSession,
   openSession,
   refreshProjects,
+  removeWorktree,
   renameSession,
   setState,
   toggleSidebar,
@@ -46,6 +52,7 @@ function SessionRow({ s, active, running }: { s: Session; active: boolean; runni
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(s.title);
   const [confirm, setConfirm] = useState(false);
+  const [removeWt, setRemoveWt] = useState(false);
   return (
     <li className="group relative">
       {editing ? (
@@ -82,6 +89,15 @@ function SessionRow({ s, active, running }: { s: Session; active: boolean; runni
               aria-label="Running"
             />
           )}
+          {s.worktree && (
+            <GitBranch
+              size={12}
+              className="shrink-0 text-sky-600 dark:text-sky-400"
+              aria-label={`Worktree on branch ${s.worktree.branch}`}
+            >
+              <title>{`Worktree on ${s.worktree.branch}`}</title>
+            </GitBranch>
+          )}
           <span className="min-w-0 flex-1 truncate">{s.title}</span>
           <span className="shrink-0 text-[10px] tabular-nums text-[var(--fg-muted)] group-hover:hidden">
             {relativeTime(s.updatedAt)}
@@ -112,12 +128,26 @@ function SessionRow({ s, active, running }: { s: Session; active: boolean; runni
             >
               <Download size={13} /> Export as Markdown
             </DropdownMenuItem>
+            {s.worktree && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void mergeWorktree(s.id)}>
+                  <GitMerge size={13} /> Merge {s.worktree.branch} into project
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setRemoveWt(true)}>
+                  <FolderX size={13} /> Remove worktree…
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem className="text-red-600" onSelect={() => setConfirm(true)}>
               <Trash2 size={13} /> Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+      )}
+      {s.worktree && removeWt && (
+        <RemoveWorktreeDialog s={s} branch={s.worktree.branch} onClose={() => setRemoveWt(false)} />
       )}
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent
@@ -143,6 +173,106 @@ function SessionRow({ s, active, running }: { s: Session; active: boolean; runni
     </li>
   );
 }
+
+function RemoveWorktreeDialog({
+  s,
+  branch,
+  onClose,
+}: {
+  s: Session;
+  branch: string;
+  onClose: () => void;
+}) {
+  const [deleteBranch, setDeleteBranch] = useState(false);
+  const [force, setForce] = useState(false);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        title="Remove worktree?"
+        description={`Deletes the worktree folder for “${s.title}” and the session. Merge or push ${branch} first if you want to keep its work.`}
+      >
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={deleteBranch}
+            onChange={(e) => setDeleteBranch(e.target.checked)}
+          />
+          Also delete the branch <code className="text-xs">{branch}</code>
+        </label>
+        <label className="mt-1.5 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
+          Discard uncommitted changes in the worktree
+        </label>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() =>
+              void removeWorktree(s.id, { force, deleteBranch }).then((ok) => ok && onClose())
+            }
+          >
+            Remove worktree
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function NewWorktreeDialog({ project, onClose }: { project: string; onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const start = async (): Promise<void> => {
+    setBusy(true);
+    const id = await newSession(project, undefined, undefined, name.trim());
+    setBusy(false);
+    if (id) onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        title="New session in a worktree"
+        description="The session works in its own copy of the project on a new branch, so it doesn't touch your checkout or other sessions. Merge the branch back when you're happy with it."
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim()) void start();
+          }}
+        >
+          <Input
+            autoFocus
+            aria-label="Worktree task name"
+            placeholder="What is it for? e.g. add login form"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <p className="mt-1.5 text-xs text-[var(--fg-muted)]">
+            Branch: <code>nexcode/{name.trim() ? slug(name) : '…'}</code>
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="ghost" type="button" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!name.trim() || busy}>
+              <GitBranchPlus size={13} /> {busy ? 'Creating…' : 'Create worktree'}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const slug = (t: string): string =>
+  t
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+    .replace(/-+$/, '') || 'changes';
 
 const isMac = navigator.userAgent.includes('Mac');
 
@@ -191,6 +321,7 @@ export function Sidebar() {
   const activeId = useStore((s) => s.activeId);
   const states = useStore((s) => s.states);
   const [query, setQuery] = useState('');
+  const [worktreeFor, setWorktreeFor] = useState<string | undefined>();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   const byProject = useMemo(() => {
@@ -198,7 +329,9 @@ export function Sidebar() {
     const map = new Map<string, Session[]>();
     for (const s of sessions) {
       if (q && !s.title.toLowerCase().includes(q)) continue;
-      map.set(s.cwd, [...(map.get(s.cwd) ?? []), s]);
+      // Worktree sessions are listed under the project they belong to.
+      const key = s.worktree?.parent ?? s.cwd;
+      map.set(key, [...(map.get(key) ?? []), s]);
     }
     return map;
   }, [sessions, query]);
@@ -310,6 +443,16 @@ export function Sidebar() {
                   >
                     <Plus size={13} />
                   </Button>
+                  <Button
+                    variant="ghost"
+                    size="iconSm"
+                    className="text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                    aria-label={`New session in a worktree of ${p.name}`}
+                    title="New session in a git worktree (its own branch and folder)"
+                    onClick={() => setWorktreeFor(p.path)}
+                  >
+                    <GitBranchPlus size={13} />
+                  </Button>
                 </div>
                 {!isCollapsed && (
                   <ul className="space-y-px">
@@ -340,6 +483,9 @@ export function Sidebar() {
           </Button>
         </div>
       </nav>
+      {worktreeFor && (
+        <NewWorktreeDialog project={worktreeFor} onClose={() => setWorktreeFor(undefined)} />
+      )}
     </div>
   );
 }

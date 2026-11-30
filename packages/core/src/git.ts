@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { truncateMiddle } from '@nexcode/shared';
@@ -148,3 +150,76 @@ function toRepoPath(root: string, file: string): string {
 export const COMMIT_MESSAGE_INSTRUCTIONS = `You write git commit messages. Given a diff, reply with only the commit message, no preamble and no code fences:
 - A subject line of at most 72 characters in the imperative mood ("Add …", "Fix …"), with no trailing period. If the repository's recent subjects use a convention such as "feat(scope): …", follow it.
 - If the change needs explaining, a blank line and then a short body (wrapped at 72 characters) saying what changed and why. Skip the body for small, obvious changes.`;
+
+/** Where Nexcode keeps worktrees for a repository: outside it, under the data directory. */
+export function worktreesDir(dataDir: string, repoRoot: string): string {
+  const hash = createHash('sha256').update(path.resolve(repoRoot)).digest('hex').slice(0, 8);
+  return path.join(dataDir, 'worktrees', `${path.basename(repoRoot)}-${hash}`);
+}
+
+/**
+ * Creates a worktree on a new branch from the current commit, for a session that works apart
+ * from the main checkout. `name` is free text (e.g. the task); the folder and branch get a unique
+ * slug from it.
+ */
+export async function createWorktree(
+  repoRoot: string,
+  dataDir: string,
+  name: string,
+): Promise<{ path: string; branch: string }> {
+  const info = await gitInfo(repoRoot);
+  if (!info) throw new Error('This project is not a git repository.');
+  if (info.unborn) throw new Error('Make a first commit before creating a worktree.');
+  const base = branchNameFrom(name);
+  const existing = new Set(
+    (await git(info.root, ['branch', '--list', '--format=%(refname:short)'])).split('\n'),
+  );
+  let branch = base;
+  for (let i = 2; existing.has(branch); i++) branch = `${base}-${String(i)}`;
+  const dir = path.join(worktreesDir(dataDir, info.root), branch.replace(/^nexcode\//, ''));
+  await mkdir(path.dirname(dir), { recursive: true });
+  await git(info.root, ['worktree', 'add', '--quiet', '-b', branch, dir]);
+  return { path: await realpath(dir), branch };
+}
+
+/** Removes a worktree folder (refusing when it has uncommitted changes unless `force`). */
+export async function removeWorktree(
+  repoRoot: string,
+  worktreePath: string,
+  opts: { force?: boolean; deleteBranch?: string } = {},
+): Promise<void> {
+  await git(repoRoot, ['worktree', 'remove', ...(opts.force ? ['--force'] : []), worktreePath]);
+  if (opts.deleteBranch) await git(repoRoot, ['branch', '-D', opts.deleteBranch]);
+}
+
+/**
+ * Merges `branch` into the branch checked out in `repoRoot`. On conflicts the merge is aborted,
+ * leaving the main checkout as it was, and the conflicting files are reported.
+ */
+export async function mergeBranch(repoRoot: string, branch: string): Promise<string> {
+  const into = (await gitInfo(repoRoot))?.branch ?? 'HEAD';
+  try {
+    await git(repoRoot, [
+      'merge',
+      '--no-ff',
+      '--no-edit',
+      '-m',
+      `Merge ${branch} into ${into}`,
+      branch,
+    ]);
+  } catch (err) {
+    const conflicts = (
+      await git(repoRoot, ['diff', '--name-only', '--diff-filter=U']).catch(() => '')
+    )
+      .split('\n')
+      .filter(Boolean);
+    if (conflicts.length) {
+      await git(repoRoot, ['merge', '--abort']).catch(() => '');
+      throw new Error(
+        `Merging ${branch} into ${into} conflicts in ${conflicts.join(', ')}. Nothing was changed; resolve it in a terminal with "git merge ${branch}".`,
+      );
+    }
+    throw err;
+  }
+  return into;
+}

@@ -12,17 +12,18 @@ nexcode [options]
 Without `-p`, starts the interactive terminal UI in the current folder. The first run, or any run
 without a configured provider, starts the setup wizard.
 
-| Option                     | Description                                                                             |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `-p, --print <task>`       | Run a single task non-interactively and exit. Exit code `0` on success, `1` on failure. |
-| `--provider <id>`          | Provider to use: `anthropic`, `openai`, `gemini`, `ollama`, `openai-compatible`.        |
-| `-m, --model <id>`         | Model to use.                                                                           |
-| `--mode <mode>`            | Permission mode for this run: `ask`, `auto-edit`, `full-auto`.                          |
-| `-r, --resume <sessionId>` | Resume a previous session.                                                              |
-| `-C, --cwd <dir>`          | Workspace folder (defaults to the current directory).                                   |
-| `--json`                   | With `-p`: print agent events as JSON lines on stdout.                                  |
-| `-v, --version`            | Print the version.                                                                      |
-| `-h, --help`               | Show help for a command.                                                                |
+| Option                     | Description                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------- |
+| `-p, --print <task>`       | Run a single task non-interactively and exit. Exit code `0` on success, `1` on failure.         |
+| `--provider <id>`          | Provider to use: `anthropic`, `openai`, `gemini`, `ollama`, `openai-compatible`.                |
+| `-m, --model <id>`         | Model to use.                                                                                   |
+| `--mode <mode>`            | Permission mode for this run: `ask`, `auto-edit`, `full-auto`.                                  |
+| `-r, --resume <sessionId>` | Resume a previous session.                                                                      |
+| `-C, --cwd <dir>`          | Workspace folder (defaults to the current directory).                                           |
+| `-w, --worktree [name]`    | Work in a new git worktree on its own `nexcode/<name>` branch, leaving your checkout untouched. |
+| `--json`                   | With `-p`: print agent events as JSON lines on stdout.                                          |
+| `-v, --version`            | Print the version.                                                                              |
+| `-h, --help`               | Show help for a command.                                                                        |
 
 When neither `--provider` nor a default provider is configured, Nexcode uses a running local Ollama
 if it finds one.
@@ -85,6 +86,20 @@ nexcode config get permissions
 ```
 
 See the [settings reference](/docs/settings) for every key.
+
+## Working in a worktree
+
+`nexcode --worktree "add login form"` (or `-w`) creates a git worktree on a new
+`nexcode/add-login-form` branch, outside your repository under `~/.nexcode/worktrees`, and runs the
+session there. Your checkout and other sessions are not touched, so several tasks can run side by
+side. Commit in the session (`/commit`), then merge the branch with `git merge
+nexcode/add-login-form`. Resuming the session with `-r` returns to its worktree.
+
+In the desktop app, the branch button next to a project's **+** starts a session in a worktree; the
+session's menu has **Merge … into project** and **Remove worktree…**.
+
+Worktrees start without untracked folders such as `node_modules`: install dependencies there first
+if the task needs to build or run tests.
 
 ## Mentioning files
 

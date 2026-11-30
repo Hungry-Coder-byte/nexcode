@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline/promises';
 import chalk from 'chalk';
 import { conversationCost, formatUsd, modelKey } from '@nexcode/shared';
 import { createAgentSession, type PermissionRequest } from '@nexcode/core';
-import type { PermissionDecision, PermissionMode } from '@nexcode/shared';
+import type { PermissionDecision, PermissionMode, Session } from '@nexcode/shared';
 import { cliEnv, loadCliSettings, resolveSelection } from './env.js';
 import { colorizeDiff, formatTokens, oneLine } from './render.js';
 
@@ -14,6 +14,7 @@ export interface OneShotOptions {
   mode?: PermissionMode | undefined;
   resume?: string | undefined;
   json?: boolean | undefined;
+  worktree?: Session['worktree'];
 }
 
 async function askOnTty(req: PermissionRequest): Promise<PermissionDecision> {
@@ -38,7 +39,7 @@ async function askOnTty(req: PermissionRequest): Promise<PermissionDecision> {
  */
 export async function runOneShot(opts: OneShotOptions): Promise<number> {
   const env = cliEnv();
-  const settings = await loadCliSettings(env, opts.cwd);
+  const settings = await loadCliSettings(env, opts.cwd, opts.worktree);
   const selection = await resolveSelection(env, settings, opts);
   if (!selection) {
     process.stderr.write(
@@ -55,6 +56,7 @@ export async function runOneShot(opts: OneShotOptions): Promise<number> {
     secrets: env.secrets,
     settings,
     sessionId: opts.resume,
+    worktree: opts.worktree,
     permissionMode: opts.mode,
     home: env.home,
     requestPermission: async (req) => {
