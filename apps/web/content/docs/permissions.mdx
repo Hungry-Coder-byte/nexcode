@@ -22,6 +22,10 @@ to change, how to verify the result and any risks. In the desktop app, **Impleme
 **Implement with auto-edit** under the plan switches mode and starts the work; in the CLI, switch
 mode with **Shift+Tab** and ask it to go ahead.
 
+The `browser` tool counts as a web fetch. Opening a page asks per site — **always allow** saves
+a rule such as `browser(localhost:3000)` — and clicking or typing on the open page asks once for
+`browser(session)`.
+
 Set the mode:
 
 - for one run: `nexcode --mode auto-edit`

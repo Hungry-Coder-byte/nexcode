@@ -1,3 +1,4 @@
+import type { BrowserSession } from '../browser.js';
 import type { ToolDefinition } from '@nexcode/shared';
 import { z } from 'zod';
 import type { Workspace } from '../workspace.js';
@@ -60,6 +61,8 @@ export interface ToolContext {
    * Runs a sub-agent with its own context on `prompt` and resolves with its final report.
    * `onProgress` receives one line per step. Undefined inside sub-agents (no nesting).
    */
+  /** The session's headless browser (launched on first use). */
+  browser?: BrowserSession | undefined;
   subAgent?:
     | ((
         input: { prompt: string; mode: 'research' | 'general' },
