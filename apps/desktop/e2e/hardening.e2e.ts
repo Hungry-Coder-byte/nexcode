@@ -298,4 +298,12 @@ test('plan mode: switch to Plan, then implement the plan in Ask mode', async () 
   await expect(page.getByRole('radio', { name: 'Ask' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('The plan looks good. Go ahead and implement it.')).toBeVisible();
   await expect(actions).toBeHidden();
+
+test('cost: the composer shows the session cost, free for local models', async () => {
+  ctx = await launchSeeded(2);
+  const { page } = ctx;
+  await page.getByRole('button', { name: /Long session/ }).click();
+  await expect(page.getByLabel('Session cost $0.00')).toBeVisible();
+  await page.getByRole('tab', { name: 'Usage' }).click();
+  await expect(page.getByText('Estimated cost').first()).toBeVisible();
 });

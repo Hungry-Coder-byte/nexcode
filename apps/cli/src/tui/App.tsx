@@ -23,6 +23,7 @@ import {
   type Session,
   type Usage,
 } from '@nexcode/shared';
+import { conversationCost, formatUsd, modelKey, PRICES_CHECKED } from '@nexcode/shared';
 import { debugEnabled, log } from '../diagnostics.js';
 import { cliVersion, loadCliSettings, updateGlobalSettings, type CliEnv } from '../env.js';
 import { colorizeDiff, formatTokens, oneLine, renderMarkdown } from '../render.js';
@@ -72,6 +73,7 @@ export const SLASH_COMMANDS: { name: string; help: string }[] = [
   { name: '/login', help: 'Set or replace the API key for a provider' },
   { name: '/clear', help: 'Start a new session' },
   { name: '/compact', help: 'Summarize older messages to free context' },
+  { name: '/cost', help: 'Show the estimated cost of this session' },
   { name: '/resume', help: 'Resume a previous session in this folder' },
   { name: '/undo', help: 'Undo the last turn (restores files)' },
   { name: '/permissions', help: 'Show rules and change the permission mode' },
@@ -79,6 +81,18 @@ export const SLASH_COMMANDS: { name: string; help: string }[] = [
   { name: '/help', help: 'Show commands and shortcuts' },
   { name: '/exit', help: 'Quit' },
 ];
+
+/** "$0.42" for the session so far; "$0.42+" when some of it used a model without a known price. */
+function sessionCostLabel(s: AgentSession): string {
+  const c = conversationCost(
+    s.agent.messages,
+    modelKey(s.agent.provider.id, s.agent.model.id),
+    s.settings.pricing,
+  );
+  return c.unpriced.length && c.usd === 0
+    ? '$ –'
+    : `${formatUsd(c.usd)}${c.unpriced.length ? '+' : ''}`;
+}
 
 const MODES: PermissionMode[] = ['plan', 'ask', 'auto-edit', 'full-auto'];
 let itemSeq = 0;
@@ -372,6 +386,28 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
         case '/login': {
           const id = (arg || s?.agent.provider.id) as ProviderId | undefined;
           setWizard(id ? { providerId: id } : {});
+          return;
+        }
+        case '/cost': {
+          if (!s) return;
+          const c = conversationCost(
+            s.agent.messages,
+            modelKey(s.agent.provider.id, s.agent.model.id),
+            s.settings.pricing,
+          );
+          const u = s.agent.totalUsage;
+          info(
+            [
+              `Estimated cost: ${formatUsd(c.usd)}`,
+              `Tokens: ${formatTokens(u.inputTokens)} input, ${formatTokens(u.cacheReadTokens)} cache read, ${formatTokens(u.cacheWriteTokens)} cache write, ${formatTokens(u.outputTokens)} output`,
+              c.unpriced.length
+                ? `No price for ${c.unpriced.join(', ')}: add one under "pricing" in settings (nexcode config set).`
+                : '',
+              `List prices checked ${PRICES_CHECKED}; local models are free.`,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          );
           return;
         }
         case '/compact':
@@ -678,7 +714,7 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
                   {permMode}
                 </Text>
                 {usage
-                  ? ` · ${formatTokens(usage.inputTokens + usage.cacheReadTokens)} in / ${formatTokens(usage.outputTokens)} out`
+                  ? ` · ${formatTokens(usage.inputTokens + usage.cacheReadTokens)} in / ${formatTokens(usage.outputTokens)} out · ${sessionCostLabel(session)}`
                   : ''}
               </Text>
             </Box>
