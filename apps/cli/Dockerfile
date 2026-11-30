@@ -21,7 +21,7 @@ LABEL org.opencontainers.image.title="Nexcode CLI" \
       org.opencontainers.image.description="Multi-provider AI coding agent for the terminal"
 # Tools the agent commonly needs when working in a repository.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git ca-certificates curl less procps \
+ && apt-get install -y --no-install-recommends git ca-certificates curl less procps tini \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out /opt/nexcode
 RUN ln -s /opt/nexcode/dist/cli.js /usr/local/bin/nexcode \
@@ -35,4 +35,6 @@ ENV NEXCODE_HOME=/data \
     NODE_ENV=production
 WORKDIR /workspace
 VOLUME ["/data"]
-ENTRYPOINT ["nexcode"]
+# tini runs as PID 1: it forwards signals and reaps processes started by the agent's shell tool,
+# so nexcode itself gets normal signal semantics.
+ENTRYPOINT ["/usr/bin/tini", "--", "nexcode"]

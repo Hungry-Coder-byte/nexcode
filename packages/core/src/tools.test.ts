@@ -189,11 +189,19 @@ describe('list_dir, glob, grep', () => {
   });
 });
 
+// The shell tool runs bash/zsh on macOS and Linux and PowerShell on Windows (pwsh, or Windows
+// PowerShell 5.1, which has no `&&`), neither of which has `>&2`; tests stick to syntax both
+// understand or pick per platform.
+const stderrAndExit3 =
+  process.platform === 'win32'
+    ? "[Console]::Error.WriteLine('oops'); exit 3"
+    : 'echo oops >&2; exit 3';
+
 describe('shell', () => {
   it('runs commands in the workspace and streams output', async () => {
     const chunks: string[] = [];
     const ctx = await toolContext(dir, { onOutput: (c) => chunks.push(c) });
-    const res = await shellTool.execute({ command: 'echo hello && pwd' }, ctx);
+    const res = await shellTool.execute({ command: 'echo hello; pwd' }, ctx);
     expect(res.content).toContain('hello');
     expect(res.content).toContain(dir);
     expect(res.content).toContain('[exit code: 0]');
@@ -203,7 +211,7 @@ describe('shell', () => {
 
   it('reports non-zero exit codes and timeouts', async () => {
     const ctx = await toolContext(dir);
-    const fail = await shellTool.execute({ command: 'echo oops >&2; exit 3' }, ctx);
+    const fail = await shellTool.execute({ command: stderrAndExit3 }, ctx);
     expect(fail.isError).toBe(true);
     expect(fail.content).toContain('oops');
     expect(fail.content).toContain('[exit code: 3]');
@@ -211,6 +219,20 @@ describe('shell', () => {
     expect(slow.content).toContain('timed out');
     expect(slow.isError).toBe(true);
   });
+
+  // A child that outlives the shell keeps stdout open; the command must still finish when the
+  // shell exits (on Windows the first powershell.exe start can leave such a helper behind).
+  it.skipIf(process.platform === 'win32')(
+    'finishes when the shell exits even if a child still holds its output open',
+    async () => {
+      const ctx = await toolContext(dir);
+      const started = Date.now();
+      const res = await shellTool.execute({ command: 'sleep 5 & echo done' }, ctx);
+      expect(res.content).toContain('done');
+      expect(res.content).toContain('[exit code: 0]');
+      expect(Date.now() - started).toBeLessThan(3_000);
+    },
+  );
 
   it('cancels a running command when aborted', async () => {
     const ac = new AbortController();

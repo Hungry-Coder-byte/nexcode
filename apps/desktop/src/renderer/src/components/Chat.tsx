@@ -36,6 +36,7 @@ import {
 } from '@/lib/store';
 import { cn, formatTokens } from '@/lib/utils';
 import { Markdown } from './Markdown';
+import { SidebarToggle } from './Sidebar';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import {
@@ -279,11 +280,18 @@ function ModelPicker({ s }: { s: SessionState }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label="Choose model" disabled={s.running}>
-          <span className="max-w-56 truncate">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="min-w-0 shrink"
+          aria-label="Choose model"
+          title={`${current?.displayName ?? s.model.providerId} · ${s.model.id}`}
+          disabled={s.running}
+        >
+          <span className="min-w-0 max-w-56 truncate">
             {current?.displayName ?? s.model.providerId} · {s.model.id}
           </span>
-          <ChevronDown size={12} />
+          <ChevronDown size={12} className="shrink-0" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top">
@@ -405,8 +413,8 @@ function Composer({ s }: { s: SessionState }) {
   };
 
   return (
-    <div className="border-t border-[var(--border)] bg-[var(--bg)] px-4 pb-3 pt-2">
-      <div className="mx-auto max-w-3xl rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-sm focus-within:border-[var(--color-brand-500)]">
+    <div className="bg-[var(--bg)] px-4 pb-4 pt-1">
+      <div className="composer @container mx-auto max-w-3xl rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-sm transition-[box-shadow,background-color,border-color] duration-150">
         {images.length > 0 && (
           <div className="flex gap-2 px-3 pt-2">
             {images.map((img, i) => (
@@ -438,7 +446,7 @@ function Composer({ s }: { s: SessionState }) {
               ? 'Nexcode is working… (Esc to stop)'
               : 'Ask Nexcode to build, fix or explain something…'
           }
-          className="block max-h-60 w-full resize-none bg-transparent px-3.5 pt-2.5 text-sm outline-none placeholder:text-[var(--fg-muted)]"
+          className="composer-input block max-h-60 w-full resize-none border-0 bg-transparent px-3.5 pt-3 text-sm leading-relaxed outline-none ring-0 placeholder:text-[var(--fg-muted)]"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -457,11 +465,11 @@ function Composer({ s }: { s: SessionState }) {
             }
           }}
         />
-        <div className="flex items-center gap-1 px-2 pb-1.5 pt-1">
+        <div className="flex min-w-0 items-center gap-1 px-2 pb-1.5 pt-1">
           <ModelPicker s={s} />
           <label
             className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-md hover:bg-[var(--bg-muted)]',
+              'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors has-focus-visible:outline-2 has-focus-visible:outline-[var(--color-brand-500)] hover:bg-[var(--bg-muted)] hover:text-[var(--fg)]',
               !s.model.supportsVision && 'opacity-40',
             )}
             title={s.model.supportsVision ? 'Attach image' : 'This model does not accept images'}
@@ -479,7 +487,7 @@ function Composer({ s }: { s: SessionState }) {
           <div
             role="radiogroup"
             aria-label="Permission mode"
-            className="ml-1 flex rounded-md border border-[var(--border)] p-0.5"
+            className="ml-1 flex shrink-0 rounded-md border border-[var(--border)] p-0.5"
           >
             {MODES.map((m) => (
               <button
@@ -490,23 +498,23 @@ function Composer({ s }: { s: SessionState }) {
                 title={m.hint}
                 onClick={() => void setMode(s.id, m.id)}
                 className={cn(
-                  'rounded px-2 py-0.5 text-[11px]',
+                  'whitespace-nowrap rounded px-2 py-0.5 text-[11px] transition-colors',
                   s.mode === m.id
                     ? m.id === 'full-auto'
                       ? 'bg-red-500/15 text-red-700 dark:text-red-300'
                       : m.id === 'auto-edit'
                         ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                         : 'bg-[var(--bg-muted)] font-medium'
-                    : 'text-[var(--fg-muted)]',
+                    : 'text-[var(--fg-muted)] hover:text-[var(--fg)]',
                 )}
               >
                 {m.label}
               </button>
             ))}
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <span
-              className="text-[10px] text-[var(--fg-muted)]"
+              className="hidden whitespace-nowrap text-[10px] tabular-nums text-[var(--fg-muted)] @md:inline"
               title="Session tokens (input incl. cached / output)"
             >
               {formatTokens(s.usage.inputTokens + s.usage.cacheReadTokens)} /{' '}
@@ -555,8 +563,11 @@ export function Chat({ s }: { s: SessionState }) {
   return (
     <main className="flex min-w-0 flex-1 flex-col" aria-label="Chat">
       <header className="titlebar-drag flex h-11 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
+        <SidebarToggle />
         <h2 className="min-w-0 truncate text-sm font-medium">{session?.title ?? 'Session'}</h2>
-        <span className="truncate text-xs text-[var(--fg-muted)]">{s.cwd}</span>
+        <span className="min-w-0 truncate text-xs text-[var(--fg-muted)]" title={s.cwd}>
+          {s.cwd}
+        </span>
         {s.mcp.some((m) => m.state === 'error') && (
           <span
             className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"
@@ -571,8 +582,9 @@ export function Chat({ s }: { s: SessionState }) {
         <Button
           variant="ghost"
           size="iconSm"
-          className="ml-auto"
-          aria-label="Toggle side panel"
+          className="ml-auto text-[var(--fg-muted)] hover:text-[var(--fg)]"
+          aria-label="Toggle right panel"
+          title="Toggle right panel"
           aria-pressed={rightPanel}
           onClick={() => setState({ rightPanel: !rightPanel })}
         >

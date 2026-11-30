@@ -18,6 +18,7 @@ import { cliEnv, cliVersion, loadCliSettings, parseProviderId, resolveSelection 
 import { initDiagnostics } from './diagnostics.js';
 import { runOneShot } from './oneshot.js';
 import { App } from './tui/App.js';
+import { ErrorBoundary } from './tui/ErrorBoundary.js';
 
 function parseMode(value: string): PermissionMode {
   const r = PermissionModeSchema.safeParse(value);
@@ -122,7 +123,11 @@ const program = new Command()
       }
       initDiagnostics(env.dataDir);
       const app = render(
-        createElement(App, { env, cwd, initial, resumeId: opts.resume, mode: opts.mode }),
+        createElement(
+          ErrorBoundary,
+          null,
+          createElement(App, { env, cwd, initial, resumeId: opts.resume, mode: opts.mode }),
+        ),
         { exitOnCtrlC: false },
       );
       await app.waitUntilExit();

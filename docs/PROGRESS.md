@@ -266,3 +266,15 @@ All phases complete.
 
 - Environment at start: macOS (Darwin 25.6, arm64), Node v22.17.1, pnpm 11.1.3.
 - A local Ollama is running at http://localhost:11434 (tool-capable models available, e.g. `mistral:7b`).
+
+### Fix — CLI container exited after the first keystroke
+
+Symptom (user report): in `docker run -it … nexcode`, the TUI vanished right after typing, exit 0,
+no error. Diagnosis via the new `cli.log` tracing: Ink's root was torn down by its `signal-exit`
+hook when the container received a stray signal from the host; as PID 1 the kernel ignored the
+signal's default action, so the process lingered without keyboard input and exited silently.
+Reproduced exactly with `docker kill --signal=SIGIO|SIGUSR2|SIGALRM`.
+Fix: the CLI now handles signals itself (terminating ones exit cleanly with 128+n and restore the
+terminal; stray ones are logged and ignored), and the image runs under `tini` as PID 1 (signal
+forwarding + reaping the agent's child processes). Verified: same signals no longer interrupt the
+session; `SIGTERM` exits 143; a real agent task still completes in the container.

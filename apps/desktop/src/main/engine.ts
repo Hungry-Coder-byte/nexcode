@@ -37,7 +37,8 @@ interface LiveSession {
  * every event is forwarded to the renderer tagged with its session id.
  */
 export class Engine {
-  readonly secrets = new KeychainSecretStore();
+  /** NEXCODE_KEYCHAIN_SERVICE lets e2e runs use their own keychain items, never the user's keys. */
+  readonly secrets = new KeychainSecretStore(process.env.NEXCODE_KEYCHAIN_SERVICE || undefined);
   readonly store = new SessionStore(dataDir());
   private readonly live = new Map<string, LiveSession>();
   private readonly pending = new Map<
