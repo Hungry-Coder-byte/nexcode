@@ -63,6 +63,16 @@ const RUN_CHECKS_TOOL: AnyTool = {
   execute: () => Promise.resolve({ content: '' }),
 };
 
+/** Tool kinds a research sub-agent may use. */
+const SUBAGENT_RESEARCH_KINDS = new Set<AnyTool['kind']>(['read', 'meta', 'network']);
+
+const SUBAGENT_INSTRUCTIONS = `# Sub-agent
+You are a sub-agent: another agent delegated the task in the next message to you. You can't see its conversation or ask the user questions, so work from the task description and the codebase.
+- Do the task, then reply with a concise report for the agent that delegated it: what you found or changed (with file paths and line numbers where useful), how you verified it, and anything left unresolved.
+- Your report is your final message; don't ask follow-up questions.`;
+const SUBAGENT_RESEARCH_NOTE =
+  'This is a research task: you can read and search but not change files or run commands.';
+
 /** Tool kinds offered to the model in plan mode (network tools still ask before fetching). */
 const PLAN_MODE_KINDS = new Set<AnyTool['kind']>(['read', 'meta', 'network']);
 
@@ -123,6 +133,8 @@ export interface AgentOptions {
   maxTurns?: number;
   shellTimeoutMs?: number;
   maxOutputTokens?: number;
+  /** Set on sub-agents: file snapshots go to this (parent) turn, and `task` is not offered. */
+  parentTurnId?: string | undefined;
 }
 
 /** Reads the live abort state (a function call prevents stale control-flow narrowing). */
@@ -144,6 +156,8 @@ export class Agent {
   private opts: AgentOptions;
   private running = false;
   private checksConsent: 'allowed' | 'denied' | undefined;
+  /** Tokens used by sub-agents during the current tool batch. */
+  private subUsage: Usage | undefined;
 
   constructor(opts: AgentOptions) {
     this.opts = opts;
@@ -442,8 +456,18 @@ export class Agent {
         return ch.push({ type: 'done', reason: 'completed' });
       }
 
+      this.subUsage = undefined;
       const results = await this.runTools(calls, turnId, signal, ch);
-      await this.push(ch, createMessage('tool', results));
+      const toolMessage = createMessage('tool', results);
+      const sub = this.subUsage as Usage | undefined;
+      if (sub) {
+        // Sub-agents' tokens are billed too: record them on the results they produced.
+        toolMessage.usage = sub;
+        toolMessage.model = modelKey(this.opts.provider.id, this.opts.model.id);
+        this.totalUsage = addUsage(this.totalUsage, sub);
+        ch.push({ type: 'usage', usage: sub, total: this.totalUsage });
+      }
+      await this.push(ch, toolMessage);
       if (aborted(signal)) return ch.push({ type: 'done', reason: 'aborted' });
     }
   }
@@ -599,6 +623,45 @@ export class Agent {
     return decision !== 'deny';
   }
 
+  /** Runs a sub-agent for the `task` tool and returns its final report. */
+  private async runSubAgent(
+    input: { prompt: string; mode: 'research' | 'general' },
+    parentTurnId: string,
+    signal: AbortSignal,
+    onProgress: (line: string) => void,
+  ): Promise<string> {
+    const tools = this.opts.tools.filter(
+      (t) => t.name !== 'task' && (input.mode === 'general' || SUBAGENT_RESEARCH_KINDS.has(t.kind)),
+    );
+    const child = new Agent({
+      ...this.opts,
+      systemPrompt: `${this.opts.systemPrompt}\n\n${SUBAGENT_INSTRUCTIONS}${input.mode === 'research' ? `\n${SUBAGENT_RESEARCH_NOTE}` : ''}`,
+      tools,
+      messages: [],
+      store: undefined,
+      session: undefined,
+      processes: this.processes,
+      parentTurnId,
+      maxTurns: Math.min(this.opts.maxTurns ?? 50, 30),
+      checks: input.mode === 'general' ? this.opts.checks : undefined,
+    });
+    // Share the session's answer about running project checks.
+    child.checksConsent = this.checksConsent;
+    let failure: string | undefined;
+    for await (const e of child.run(input.prompt, signal)) {
+      if (e.type === 'tool_call') onProgress(`→ ${e.description}`);
+      else if (e.type === 'tool_result' && e.isError)
+        onProgress(`  ✗ ${truncateMiddle(e.content, 160)}`);
+      else if (e.type === 'error') failure = e.message;
+    }
+    this.checksConsent ??= child.checksConsent;
+    this.subUsage = addUsage(this.subUsage ?? { ...EMPTY_USAGE }, child.totalUsage);
+    const last = [...child.messages].reverse().find((m) => m.role === 'assistant');
+    const report = last ? messageText(last) : '';
+    if (!report.trim() && failure) throw new Error(`The sub-agent failed: ${failure}`);
+    return report;
+  }
+
   private async runTools(
     calls: ToolCallPart[],
     turnId: string,
@@ -749,8 +812,13 @@ export class Agent {
           signal,
           onOutput: (chunk) => ch.push({ type: 'tool_output', toolCallId: call.id, chunk }),
           beforeFileChange: this.opts.checkpoints
-            ? (abs) => this.opts.checkpoints?.snapshot(turnId, abs) ?? Promise.resolve()
+            ? (abs) =>
+                this.opts.checkpoints?.snapshot(this.opts.parentTurnId ?? turnId, abs) ??
+                Promise.resolve()
             : undefined,
+          subAgent: this.opts.parentTurnId
+            ? undefined
+            : (input, sub, onProgress) => this.runSubAgent(input, turnId, sub, onProgress),
           processes: this.processes,
           todos: {
             get: () => this.todos,

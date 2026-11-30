@@ -56,6 +56,17 @@ export interface ToolContext {
   processes: ProcessManager;
   todos: { get(): TodoItem[]; set(todos: TodoItem[]): void };
   shellTimeoutMs: number;
+  /**
+   * Runs a sub-agent with its own context on `prompt` and resolves with its final report.
+   * `onProgress` receives one line per step. Undefined inside sub-agents (no nesting).
+   */
+  subAgent?:
+    | ((
+        input: { prompt: string; mode: 'research' | 'general' },
+        signal: AbortSignal,
+        onProgress: (line: string) => void,
+      ) => Promise<string>)
+    | undefined;
 }
 
 export interface Tool<I = Record<string, unknown>> {

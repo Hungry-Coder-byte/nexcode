@@ -13,7 +13,8 @@ Nexcode decides for every tool call whether to run it, ask you, or block it. You
 | `full-auto`     | Allowed     | Allowed                                | **Ask**            |
 
 Read-only tools — `read_file`, `list_dir`, `glob`, `grep`, `shell_output` — and the agent’s task
-list (`todo_write`) never need approval.
+list (`todo_write`) never need approval. Starting a sub-agent (`task`) doesn't either, but what the
+sub-agent does is checked against the same mode and rules, with prompts shown to you.
 
 **Plan mode** is for working out an approach before anything changes: the agent can only read
 the project (and fetch web pages, after asking), and replies with a numbered plan naming the files

@@ -19,10 +19,15 @@ Nexcode comes in two forms built on the same agent engine:
 
 Each message you send starts a **turn**. During a turn the agent calls tools — `read_file`,
 `list_dir`, `glob`, `grep`, `write_file`, `edit_file`, `shell` (with `shell_output` and
-`shell_kill` for background processes), `web_fetch`, `todo_write` and any tools from your
-[MCP servers](/docs/mcp) — until the task is done. Before a tool that changes
-something runs, Nexcode checks your [permission rules](/docs/permissions) and asks you when
-needed.
+`shell_kill` for background processes), `web_fetch`, `todo_write`, `task` and any tools from
+your [MCP servers](/docs/mcp) — until the task is done. Before a tool that changes something
+runs, Nexcode checks your [permission rules](/docs/permissions) and asks you when needed.
+
+`task` hands a self-contained job to a **sub-agent** with its own context: a read-only `research`
+sub-agent (several can run in parallel) or a `general` one that can edit files and run commands.
+The sub-agent's report comes back to the main agent, its progress shows in the task's card, its
+edits can be undone with the turn that started it, and its tokens count toward the session's
+usage and cost.
 
 - File edits are **checkpointed**, so `/undo` can roll a turn back.
 - Conversations are saved as **sessions** you can resume later.
