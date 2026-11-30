@@ -14,3 +14,4 @@ export * from './git.js';
 export * from './checks.js';
 export * from './codemap.js';
 export * from './hooks.js';
+export * from './commands.js';

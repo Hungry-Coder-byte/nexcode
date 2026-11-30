@@ -1,8 +1,12 @@
+import { homedir } from 'node:os';
 import { Box, Static, Text, useApp, useInput } from 'ink';
 import Spinner from 'ink-spinner';
 import TextInput from 'ink-text-input';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  expandCommand,
+  listCustomCommands,
+  type CustomCommand,
   changedPaths,
   COMMIT_MESSAGE_INSTRUCTIONS,
   commitFiles,
@@ -22,6 +26,7 @@ import { getProvider, listProviders } from '@nexcode/providers';
 import {
   errorMessage,
   messageText,
+  type ContentPart,
   type Message,
   type PermissionDecision,
   type PermissionMode,
@@ -324,8 +329,13 @@ export function App({ env, cwd, initial, resumeId, mode, worktree }: AppProps) {
     [add, fail, finalizeText, flushText, info],
   );
 
+  const [customCommands, setCustomCommands] = useState<CustomCommand[]>([]);
+  useEffect(() => {
+    void listCustomCommands(cwd, env.home ?? homedir()).then(setCustomCommands, () => undefined);
+  }, [cwd, env.home]);
+
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, content?: ContentPart[]) => {
       const s = sessionRef.current;
       if (!s) return;
       add({ kind: 'user', text });
@@ -333,7 +343,7 @@ export function App({ env, cwd, initial, resumeId, mode, worktree }: AppProps) {
       const ac = new AbortController();
       abortRef.current = ac;
       try {
-        for await (const e of s.agent.run(text, ac.signal)) handleEvent(e);
+        for await (const e of s.agent.run(content ?? text, ac.signal)) handleEvent(e);
       } catch (err) {
         fail(errorMessage(err));
       } finally {
@@ -361,6 +371,16 @@ export function App({ env, cwd, initial, resumeId, mode, worktree }: AppProps) {
           info(
             [
               ...SLASH_COMMANDS.map((c) => `${c.name.padEnd(13)} ${c.help}`),
+              ...(customCommands.length
+                ? [
+                    '',
+                    'Custom commands (.nexcode/commands/*.md):',
+                    ...customCommands.map(
+                      (c) =>
+                        `/${c.name.padEnd(12)} ${c.description}${c.source === 'global' ? ' (global)' : ''}`,
+                    ),
+                  ]
+                : []),
               '',
               'Esc            Interrupt the agent',
               'Shift+Tab      Cycle permission mode',
@@ -545,11 +565,25 @@ export function App({ env, cwd, initial, resumeId, mode, worktree }: AppProps) {
           );
           return;
         }
-        default:
-          fail(`Unknown command ${cmd}. Type /help.`);
+        default: {
+          const custom = customCommands.find((c) => `/${c.name}` === cmd.toLowerCase());
+          if (!custom) {
+            fail(`Unknown command ${cmd}. Type /help.`);
+            return;
+          }
+          if (busy) return;
+          await send(line, [
+            { type: 'text', text: line },
+            {
+              type: 'text',
+              text: expandCommand(custom, arg),
+              attachment: `command /${custom.name}`,
+            },
+          ]);
+        }
       }
     },
-    [env.secrets, exit, fail, info, selection, startSession],
+    [busy, customCommands, env.secrets, exit, fail, info, selection, send, startSession],
   );
 
   const onPick = useCallback(
@@ -649,7 +683,10 @@ export function App({ env, cwd, initial, resumeId, mode, worktree }: AppProps) {
 
   const suggestions =
     input.startsWith('/') && !input.includes(' ')
-      ? SLASH_COMMANDS.filter((c) => c.name.startsWith(input))
+      ? [
+          ...SLASH_COMMANDS,
+          ...customCommands.map((c) => ({ name: `/${c.name}`, help: c.description })),
+        ].filter((c) => c.name.startsWith(input))
       : [];
 
   return (

@@ -15,6 +15,7 @@ import {
   displayPath,
   globalSettingsPath,
   isBinary,
+  listCustomCommands,
   listWorkspaceFiles,
   McpManager,
   McpServerSchema,
@@ -352,6 +353,11 @@ export function registerIpc(deps: {
   handle('files:changed', z.tuple([id]), (sid) => engine.changedFiles(sid));
   handle('files:revert', z.tuple([id, z.string().min(1)]), (sid, p) => engine.revertFile(sid, p));
   handle('files:accept', z.tuple([id, z.string().min(1)]), (sid, p) => engine.acceptFile(sid, p));
+
+  // ---- custom slash commands ----
+  handle('commands:list', z.tuple([z.string().min(1)]), (cwd) =>
+    listCustomCommands(cwd, homeDir()),
+  );
 
   // ---- git (only files the session changed; the user confirms every commit) ----
   handle('git:state', z.tuple([id]), (sid) => engine.gitState(sid));

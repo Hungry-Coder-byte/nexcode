@@ -21,6 +21,7 @@ import type {
   ProviderId,
   Session,
   Usage,
+  CustomCommand,
 } from '@nexcode/shared';
 
 export interface AppInfo {
@@ -181,6 +182,10 @@ export interface NexcodeApi {
     changed(sessionId: string): Promise<ChangedFile[]>;
     revert(sessionId: string, absPath: string): Promise<void>;
     accept(sessionId: string, absPath: string): Promise<void>;
+  };
+  commands: {
+    /** Custom slash commands (.nexcode/commands/*.md) for a project, plus global ones. */
+    list(cwd: string): Promise<CustomCommand[]>;
   };
   git: {
     state(sessionId: string): Promise<GitState>;
