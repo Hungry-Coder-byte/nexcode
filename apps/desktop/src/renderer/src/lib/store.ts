@@ -26,6 +26,8 @@ export interface ToolResultState {
   isError: boolean;
   display?: ToolDisplay | undefined;
   durationMs: number;
+  /** Project checks that ran after this edit (report also appended to `content`). */
+  checks?: { report: string; problems: number } | undefined;
 }
 
 export interface LiveToolCall {
@@ -203,6 +205,22 @@ export function applyEvent(sessionId: string, e: AgentEvent): void {
         },
         agentLog: (s.agentLog + e.chunk).slice(-200_000),
       }));
+      break;
+    case 'checks':
+      patchSession(sessionId, (s) => {
+        const prev = s.results[e.toolCallId];
+        if (!prev) return {};
+        return {
+          results: {
+            ...s.results,
+            [e.toolCallId]: {
+              ...prev,
+              content: `${prev.content}\n\n${e.report}`,
+              checks: { report: e.report, problems: e.problems },
+            },
+          },
+        };
+      });
       break;
     case 'tool_result':
       patchSession(sessionId, (s) => ({

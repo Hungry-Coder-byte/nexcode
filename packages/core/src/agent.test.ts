@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { ModelInfo, PermissionDecision } from '@nexcode/shared';
 import type { StreamEvent } from '@nexcode/providers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { CheckSpec } from './checks.js';
 import { Agent, type AgentEvent } from './agent.js';
 import { McpManager } from './mcp.js';
 import { PermissionPolicy, type PermissionRequest } from './permissions.js';
@@ -43,6 +44,7 @@ async function makeAgent(
     store?: SessionStore;
     model?: ModelInfo;
     maxTurns?: number;
+    checks?: CheckSpec[];
   } = {},
 ) {
   const provider = scriptedProvider(script);
@@ -74,6 +76,7 @@ async function makeAgent(
     checkpoints:
       store && session ? new CheckpointManager(store.checkpointDir(session.id)) : undefined,
     ...(opts.maxTurns ? { maxTurns: opts.maxTurns } : {}),
+    ...(opts.checks ? { checks: opts.checks } : {}),
   });
   return { agent, provider, prompts, session };
 }
@@ -201,6 +204,50 @@ describe('agent loop', () => {
     await run(agent, 'now do it');
     expect(provider.requests.at(-1)?.tools?.map((t) => t.name)).toContain('write_file');
     expect(provider.requests.at(-1)?.system).not.toContain('# Plan mode');
+  });
+
+  it('runs project checks after edits, asks once per session and feeds problems back', async () => {
+    await writeFile(
+      path.join(dir, 'check.cjs'),
+      "for (const f of process.argv.slice(2)) console.log(f + ':1:1: error: bad'); process.exit(1);",
+    );
+    const checks: CheckSpec[] = [
+      { name: 'fake', command: 'node check.cjs {files}', files: '**/*.ts' },
+    ];
+    const { agent, prompts, provider } = await makeAgent(
+      (_r, i) =>
+        i === 0
+          ? toolTurn([['c1', 'write_file', { path: 'a.ts', content: 'x' }]])
+          : i === 1
+            ? toolTurn([['c2', 'write_file', { path: 'b.ts', content: 'y' }]])
+            : textEvents('done'),
+      { mode: 'auto-edit', checks },
+    );
+    const events = await run(agent, 'go');
+    expect(prompts.map((p) => p.toolName)).toEqual(['run_checks']);
+    expect(prompts[0]?.input.commands).toEqual(['node check.cjs {files}']);
+    const reports = events.filter((e) => e.type === 'checks');
+    expect(reports).toHaveLength(2);
+    // The model sees the problems in the tool result of the edit.
+    const toolMsg = provider.requests[1]?.messages.at(-1);
+    const result = toolMsg?.content.find((p) => p.type === 'tool_result');
+    expect(result?.type === 'tool_result' && result.content).toContain('a.ts:1:1: error: bad');
+  });
+
+  it('does not run checks or ask again after the user declines', async () => {
+    const checks: CheckSpec[] = [{ name: 'fake', command: 'node -e 0' }];
+    const { agent, prompts } = await makeAgent(
+      (_r, i) =>
+        i === 0
+          ? toolTurn([['c1', 'write_file', { path: 'a.ts', content: 'x' }]])
+          : i === 1
+            ? toolTurn([['c2', 'write_file', { path: 'b.ts', content: 'y' }]])
+            : textEvents('done'),
+      { mode: 'auto-edit', checks, approve: () => 'deny' },
+    );
+    const events = await run(agent, 'go');
+    expect(prompts.map((p) => p.toolName)).toEqual(['run_checks']);
+    expect(events.some((e) => e.type === 'checks')).toBe(false);
   });
 
   it('reports invalid arguments and unknown tools back to the model', async () => {

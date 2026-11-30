@@ -140,6 +140,7 @@ function ToolCard({
         {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
       </button>
       {display?.kind === 'diff' && !open && <DiffView diff={display.diff} max={24} />}
+      {result?.checks && <ChecksStrip checks={result.checks} />}
       {open && (
         <div className="border-t border-[var(--border)] text-xs">
           <div className="px-2.5 pt-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-muted)]">
@@ -195,6 +196,30 @@ function MentionChips({ parts }: { parts: ContentPart[] }) {
         </span>
       ))}
     </div>
+  );
+}
+
+/** Result of the project checks (type checker, linters) that ran after an edit. */
+function ChecksStrip({ checks }: { checks: { report: string; problems: number } }) {
+  const ok = checks.problems === 0 && !checks.report.includes('could not check');
+  return (
+    <details
+      className={cn(
+        'border-t border-[var(--border)] px-2.5 py-1 text-[11px]',
+        ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400',
+      )}
+    >
+      <summary className="cursor-default select-none">
+        {ok
+          ? 'Checks passed'
+          : checks.problems
+            ? `Checks found ${String(checks.problems)} ${checks.problems === 1 ? 'problem' : 'problems'} in the edited files`
+            : 'Checks reported problems'}
+      </summary>
+      <pre className="max-h-48 overflow-auto whitespace-pre-wrap py-1 font-mono text-[11px] text-[var(--fg)]">
+        {checks.report}
+      </pre>
+    </details>
   );
 }
 

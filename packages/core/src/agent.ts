@@ -4,6 +4,7 @@ import {
   EMPTY_USAGE,
   errorMessage,
   messageText,
+  newId,
   modelKey,
   truncateMiddle,
   type ContentPart,
@@ -23,6 +24,7 @@ import {
   type ProviderConfig,
   type StopReason,
 } from '@nexcode/providers';
+import { z } from 'zod';
 import { Channel } from './channel.js';
 import {
   budgetFor,
@@ -46,6 +48,20 @@ import {
 } from './tools/types.js';
 import type { Workspace } from './workspace.js';
 import { expandMentions } from './mentions.js';
+import { formatCheckReport, runChecks, type CheckSpec } from './checks.js';
+import path from 'node:path';
+
+/** Stand-in tool used to ask permission before running project checks (never offered to models). */
+const RUN_CHECKS_TOOL: AnyTool = {
+  name: 'run_checks',
+  description: 'Run the project type checker and linters on edited files.',
+  kind: 'execute',
+  schema: z.object({ checks: z.array(z.string()), commands: z.array(z.string()) }),
+  describe: (i: { checks: string[]; commands: string[] }) =>
+    `Run project checks after edits: ${i.checks.join(', ')}`,
+  ruleSubject: (i: { checks: string[]; commands: string[] }) => i.checks.join(','),
+  execute: () => Promise.resolve({ content: '' }),
+};
 
 /** Tool kinds offered to the model in plan mode (network tools still ask before fetching). */
 const PLAN_MODE_KINDS = new Set<AnyTool['kind']>(['read', 'meta', 'network']);
@@ -69,6 +85,8 @@ export type AgentEvent =
       reason: string;
     }
   | { type: 'tool_output'; toolCallId: string; chunk: string }
+  /** Project checks ran after edits; `report` was appended to the tool result of `toolCallId`. */
+  | { type: 'checks'; toolCallId: string; report: string; problems: number }
   | {
       type: 'tool_result';
       toolCallId: string;
@@ -95,6 +113,8 @@ export interface AgentOptions {
   /** Asks the user to approve a tool call. Must resolve even when `signal` aborts. */
   requestPermission: (req: PermissionRequest, signal: AbortSignal) => Promise<PermissionDecision>;
   tools: AnyTool[];
+  /** Project checks run after file edits (see checks.ts); empty or undefined disables them. */
+  checks?: CheckSpec[] | undefined;
   messages?: Message[];
   store?: SessionStore | undefined;
   session?: Session | undefined;
@@ -123,6 +143,7 @@ export class Agent {
   readonly processes: ProcessManager;
   private opts: AgentOptions;
   private running = false;
+  private checksConsent: 'allowed' | 'denied' | undefined;
 
   constructor(opts: AgentOptions) {
     this.opts = opts;
@@ -539,6 +560,45 @@ export class Agent {
     return { assistant, stop, usage, emitted, ...(error ? { error } : {}) };
   }
 
+  /**
+   * Whether project checks may run: they execute project code (configs, plugins), so they go
+   * through the permission policy like a command. One answer covers the rest of the session.
+   */
+  private async checksAllowed(signal: AbortSignal, ch: Channel<AgentEvent>): Promise<boolean> {
+    if (this.checksConsent) return this.checksConsent === 'allowed';
+    const names = (this.opts.checks ?? []).map((c) => c.name);
+    const commands = (this.opts.checks ?? []).map((c) => c.command);
+    const input = { checks: names, commands };
+    const check = this.opts.permissions.check(RUN_CHECKS_TOOL, input);
+    if (check.decision === 'deny') return false;
+    if (check.decision === 'allow') return true;
+    const request: PermissionRequest = {
+      toolCallId: newId('checks'),
+      toolName: RUN_CHECKS_TOOL.name,
+      kind: RUN_CHECKS_TOOL.kind,
+      description: RUN_CHECKS_TOOL.describe(input),
+      input,
+      suggestedRule: RUN_CHECKS_TOOL.name,
+    };
+    ch.push({ type: 'permission_request', request });
+    let decision: PermissionDecision;
+    try {
+      decision = await this.opts.requestPermission(request, signal);
+    } catch {
+      decision = 'deny';
+    }
+    await this.opts.permissions.remember(decision, request.suggestedRule);
+    ch.push({
+      type: 'permission_decision',
+      toolCallId: request.toolCallId,
+      allowed: decision !== 'deny',
+      source: 'user',
+      reason: decision,
+    });
+    this.checksConsent = decision === 'deny' ? 'denied' : 'allowed';
+    return decision !== 'deny';
+  }
+
   private async runTools(
     calls: ToolCallPart[],
     turnId: string,
@@ -738,6 +798,34 @@ export class Agent {
       })(),
       ...others.map(execute),
     ]);
+
+    // 3. Project checks (type checker, linter) on the files these edits touched.
+    const changed = edits.filter((e) => !results.get(e.call.id)?.isError);
+    const last = changed.at(-1);
+    if (last && this.opts.checks?.length && !aborted(signal)) {
+      const files = [
+        ...new Set(
+          changed
+            .map((e) => e.input.path)
+            .filter((p): p is string => typeof p === 'string')
+            .map((p) => path.resolve(this.opts.workspace.root, p)),
+        ),
+      ];
+      if (await this.checksAllowed(signal, ch)) {
+        const outcome = await runChecks(this.opts.checks, this.opts.workspace.root, files, signal);
+        const report = formatCheckReport(outcome);
+        const prev = results.get(last.call.id);
+        if (report && prev && !aborted(signal)) {
+          results.set(last.call.id, { ...prev, content: `${prev.content}\n\n${report}` });
+          ch.push({
+            type: 'checks',
+            toolCallId: last.call.id,
+            report,
+            problems: outcome.reduce((n, r) => n + r.inEdited.length, 0),
+          });
+        }
+      }
+    }
 
     return calls.map((c) => results.get(c.id) ?? result(c, CANCELLED, true));
   }
