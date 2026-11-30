@@ -1,5 +1,11 @@
 # nexcode
 
+## 0.1.3
+
+### Patch Changes
+
+- Desktop: updates now install automatically on macOS. New versions download in the background and a "Nexcode x.y.z is ready" notice offers Restart; otherwise the update installs the next time you quit. The app checks for updates at launch and every 4 hours. This is the last version you need to install by hand on a Mac.
+
 ## 0.1.2
 
 ### Patch Changes
