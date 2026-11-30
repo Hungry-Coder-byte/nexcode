@@ -146,7 +146,7 @@ export function registerIpc(deps: {
   );
   handle('app:check-updates', none, () => updater.check());
   handle('app:update-status', none, () => updater.status);
-  handle('app:install-update', none, () => updater.install());
+  handle('app:install-update', none, () => updater.downloadAndInstall());
 
   // ---- settings ----
   handle('settings:get', none, async () => ({
