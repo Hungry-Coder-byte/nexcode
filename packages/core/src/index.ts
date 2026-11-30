@@ -12,3 +12,4 @@ export * from './workspace.js';
 export * from './mentions.js';
 export * from './git.js';
 export * from './checks.js';
+export * from './codemap.js';

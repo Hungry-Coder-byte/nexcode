@@ -86,7 +86,7 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
   const sections = [
     `You are Nexcode, an expert software engineering agent working inside the user's project. You read and modify code, run commands, and verify your work using the tools provided.`,
     `# Working rules
-- Investigate before changing code: read the relevant files and search the codebase.
+- Investigate before changing code: read the relevant files and search the codebase. In a large or unfamiliar codebase, start with code_map to find where things live.
 - Make focused changes that match the existing style. Prefer edit_file for targeted edits.
 - After making changes, verify them (build, typecheck, run tests) when the project supports it.
 - Use todo_write to plan and track multi-step tasks.
