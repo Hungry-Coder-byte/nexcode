@@ -1,5 +1,11 @@
 # @nexcode/desktop
 
+## 0.1.6
+
+### Patch Changes
+
+- Maintenance release with no functional changes, published to confirm that 0.1.5 offers and installs updates from inside the app.
+
 ## 0.1.5
 
 ### Patch Changes
