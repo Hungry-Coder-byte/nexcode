@@ -42,7 +42,8 @@ export function sha512Base64(file: string): Promise<string> {
 
 /** `/Applications/Nexcode.app` from `/Applications/Nexcode.app/Contents/MacOS/Nexcode`. */
 export function bundlePathFromExe(exePath: string): string {
-  return path.resolve(exePath, '..', '..', '..');
+  // macOS-only code: POSIX rules regardless of the platform the tests run on.
+  return path.posix.resolve(exePath, '..', '..', '..');
 }
 
 /** Gatekeeper runs quarantined apps from a read-only random path that cannot be updated. */
