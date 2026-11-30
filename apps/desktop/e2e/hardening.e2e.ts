@@ -262,3 +262,25 @@ test('sidebar collapses from the button and shortcut, and stays collapsed after 
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+b' : 'Control+b');
   await expect(page.getByRole('navigation', { name: 'Projects and sessions' })).toBeVisible();
 });
+
+test('@-mentions: pick a file with the keyboard and it is attached to the message', async () => {
+  ctx = await launchSeeded(2);
+  const { page } = ctx;
+  await mkdir(path.join(project ?? '', 'src'), { recursive: true });
+  await writeFile(path.join(project ?? '', 'src', 'billing.ts'), 'export const fee = 42;\n');
+  await page.getByRole('button', { name: /Long session/ }).click();
+  const composer = page.getByLabel('Message Nexcode');
+  await composer.fill('');
+  await composer.pressSequentially('Explain @bill');
+  const option = page.getByRole('option', { name: /billing\.ts/ });
+  await expect(option).toBeVisible();
+  await expect(composer).toHaveAttribute('aria-activedescendant', 'mention-0');
+  await composer.press('Enter');
+  await expect(composer).toHaveValue('Explain @src/billing.ts ');
+  await expect(page.getByRole('listbox', { name: 'Files and folders' })).toBeHidden();
+  await composer.press('Enter');
+  const chips = page.getByLabel('Attached files');
+  await expect(chips).toContainText('src/billing.ts');
+  // The file contents go to the model, not into the visible message.
+  await expect(page.getByText('export const fee = 42;')).toHaveCount(0);
+});

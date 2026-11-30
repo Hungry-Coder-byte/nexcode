@@ -72,6 +72,7 @@ const api: NexcodeApi = {
   },
   files: {
     list: invoke('files:list'),
+    search: invoke('files:search'),
     read: invoke('files:read'),
     changed: invoke('files:changed'),
     revert: invoke('files:revert'),

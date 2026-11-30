@@ -31,10 +31,10 @@ export function createMessage(role: Role, content: ContentPart[] | string): Mess
   };
 }
 
-/** Concatenate all text parts of a message. */
+/** Concatenate the text parts of a message (what was typed, not @-mention attachments). */
 export function messageText(message: Pick<Message, 'content'>): string {
   return message.content
-    .filter((p): p is Extract<ContentPart, { type: 'text' }> => p.type === 'text')
+    .filter((p): p is Extract<ContentPart, { type: 'text' }> => p.type === 'text' && !p.attachment)
     .map((p) => p.text)
     .join('');
 }
