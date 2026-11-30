@@ -101,6 +101,7 @@ export interface NexcodeApi {
     openPath(path: string): Promise<void>;
     openExternal(url: string): Promise<void>;
     checkForUpdates(): Promise<UpdateStatus>;
+    updateStatus(): Promise<UpdateStatus>;
     installUpdate(): Promise<void>;
     onUpdateStatus(cb: (s: UpdateStatus) => void): () => void;
     onError(cb: (message: string) => void): () => void;

@@ -25,6 +25,7 @@ const api: NexcodeApi = {
     openPath: invoke('app:open-path'),
     openExternal: invoke('app:open-external'),
     checkForUpdates: invoke('app:check-updates'),
+    updateStatus: invoke('app:update-status'),
     installUpdate: invoke('app:install-update'),
     onUpdateStatus: (cb) => subscribe(EVENTS.updateStatus, cb),
     onError: (cb) => subscribe(EVENTS.error, cb),

@@ -135,7 +135,7 @@ void app.whenReady().then(() => {
   buildMenu();
   createWindow();
   logger.info(`Nexcode ${app.getVersion()} started (${process.platform} ${process.arch})`);
-  if (updater.configured) void updater.check();
+  updater.start();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -156,7 +156,7 @@ app.on('before-quit', (e) => {
   e.preventDefault();
   quitting = true;
   terminals.killAll();
-  void engine.disposeAll().finally(() => app.quit());
+  void Promise.allSettled([engine.disposeAll(), updater.installOnQuit()]).finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {
