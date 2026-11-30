@@ -80,7 +80,7 @@ export const SLASH_COMMANDS: { name: string; help: string }[] = [
   { name: '/exit', help: 'Quit' },
 ];
 
-const MODES: PermissionMode[] = ['ask', 'auto-edit', 'full-auto'];
+const MODES: PermissionMode[] = ['plan', 'ask', 'auto-edit', 'full-auto'];
 let itemSeq = 0;
 const nextId = (): string => `i${String(++itemSeq)}`;
 
@@ -428,11 +428,13 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
               label: m,
               value: m,
               hint:
-                m === 'ask'
-                  ? 'ask before edits and commands'
-                  : m === 'auto-edit'
-                    ? 'edit files freely, ask for commands'
-                    : 'run everything (dangerous commands still ask)',
+                m === 'plan'
+                  ? 'read-only: investigate and propose a plan, change nothing'
+                  : m === 'ask'
+                    ? 'ask before edits and commands'
+                    : m === 'auto-edit'
+                      ? 'edit files freely, ask for commands'
+                      : 'run everything (dangerous commands still ask)',
             })),
           });
           return;
@@ -664,7 +666,13 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
                 mode:{' '}
                 <Text
                   color={
-                    permMode === 'full-auto' ? 'red' : permMode === 'auto-edit' ? 'yellow' : 'green'
+                    permMode === 'full-auto'
+                      ? 'red'
+                      : permMode === 'auto-edit'
+                        ? 'yellow'
+                        : permMode === 'plan'
+                          ? 'cyan'
+                          : 'green'
                   }
                 >
                   {permMode}

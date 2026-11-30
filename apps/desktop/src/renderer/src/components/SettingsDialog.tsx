@@ -126,6 +126,7 @@ function RulesEditor() {
             })
           }
         >
+          <option value="plan">Plan — read-only, propose a plan first</option>
           <option value="ask">Ask — approve edits and commands</option>
           <option value="auto-edit">Auto-edit — edit files freely, ask for commands</option>
           <option value="full-auto">Full auto — run everything</option>

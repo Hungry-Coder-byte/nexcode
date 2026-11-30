@@ -207,6 +207,11 @@ export class PermissionPolicy {
       return { decision: 'deny', reason: 'Blocked by a deny rule in settings.' };
     if (tool.kind === 'meta' || tool.kind === 'read')
       return { decision: 'allow', reason: 'Read-only operation.' };
+    if (this.mode === 'plan' && (tool.kind === 'edit' || tool.kind === 'execute'))
+      return {
+        decision: 'deny',
+        reason: 'Plan mode is read-only: describe this change in your plan instead of making it.',
+      };
     const dangerous =
       tool.name === 'shell' && typeof input.command === 'string'
         ? detectDangerousCommand(input.command)

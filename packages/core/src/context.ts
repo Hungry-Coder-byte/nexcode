@@ -138,6 +138,13 @@ export function transcriptForSummary(messages: Message[]): string {
     .join('\n\n');
 }
 
+/** Added to the system prompt while the session is in plan mode. */
+export const PLAN_MODE_INSTRUCTIONS = `# Plan mode
+You are in plan mode: the user wants a plan before any change is made. You can only use read-only tools; editing files and running commands are switched off until the user approves.
+- Investigate first: read the relevant files and search the codebase so the plan rests on facts.
+- Then reply with a concise plan: a short summary of the approach, a numbered list of concrete steps naming the files and functions to change, and how the result will be verified (tests, build, manual checks). Call out risks and open questions.
+- Do not write the full code. Do not claim that anything has been changed.`;
+
 export const SUMMARY_INSTRUCTIONS = `Summarize the conversation so far so that work can continue without the original messages. Include: the user's goals and constraints, decisions made, files read or changed (with paths), commands run and their outcomes, the current state of the task, and remaining next steps. Be specific and factual. Output only the summary.`;
 
 export function estimateTokens(system: string, messages: Message[]): number {
