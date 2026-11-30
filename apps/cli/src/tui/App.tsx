@@ -271,6 +271,9 @@ export function App({ env, cwd, initial, resumeId, mode, worktree }: AppProps) {
             ),
           );
           break;
+        case 'hook':
+          info(e.blocked ? `${e.event} hook: ${e.message}` : `Warning: ${e.message}`);
+          break;
         case 'checks':
           info(
             e.problems
