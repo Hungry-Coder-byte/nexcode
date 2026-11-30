@@ -268,6 +268,13 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
             ),
           );
           break;
+        case 'checks':
+          info(
+            e.problems
+              ? `Checks: ${String(e.problems)} ${e.problems === 1 ? 'problem' : 'problems'} in the edited files (sent to the model to fix)`
+              : 'Checks: no problems in the edited files',
+          );
+          break;
         case 'tool_result': {
           setLiveTools((ts) => {
             const live = ts.find((t) => t.id === e.toolCallId);

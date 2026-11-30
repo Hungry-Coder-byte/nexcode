@@ -9,6 +9,7 @@ import {
   ProviderIdSchema,
 } from '@nexcode/shared';
 import { z } from 'zod';
+import { CheckSpecSchema } from './checks.js';
 
 export const McpServerSchema = z.discriminatedUnion('type', [
   z.object({
@@ -63,6 +64,17 @@ export const SettingsSchema = z.object({
    * or a `*` pattern such as `openai/gpt-5*`. Overrides and extends the built-in table.
    */
   pricing: z.record(z.string(), ModelPriceSchema).default({}),
+  /**
+   * Project checks (type checker, linters) run on files after the agent edits them, with the
+   * results fed back to the model. `commands` replaces the auto-detected checks (tsc, eslint,
+   * ruff, go vet); running them asks for permission like any command.
+   */
+  checks: z
+    .object({
+      enabled: z.boolean().default(true),
+      commands: z.array(CheckSpecSchema).default([]),
+    })
+    .default({ enabled: true, commands: [] }),
   /** Desktop app: whether the projects/sessions sidebar is collapsed. */
   sidebarCollapsed: z.boolean().default(false),
   /**
@@ -135,11 +147,15 @@ export function mergeSettings(global: SettingsInput, project: SettingsInput): Se
     const key = id as keyof Settings['providers'];
     providers[key] = ProviderSettingsSchema.parse({ ...providers[key], ...cfg });
   }
-  const { permissions: pp, mcpServers: pm, providers: _pp, ...rest } = project;
+  const { permissions: pp, mcpServers: pm, providers: _pp, checks: pc, ...rest } = project;
   return SettingsSchema.parse({
     ...g,
     ...rest,
     providers,
+    checks: {
+      enabled: pc?.enabled ?? g.checks.enabled,
+      commands: pc?.commands?.length ? pc.commands : g.checks.commands,
+    },
     permissions: {
       mode: pp?.mode ?? g.permissions.mode,
       allow: uniq([...g.permissions.allow, ...(pp?.allow ?? [])]),
@@ -170,14 +186,24 @@ export function elevatedProjectKeys(project: SettingsInput): string[] {
   if (project.mcpServers && Object.keys(project.mcpServers).length) keys.push('mcpServers');
   if (project.providers && Object.keys(project.providers).length) keys.push('providers');
   if (project.trustedProjects?.length) keys.push('trustedProjects');
+  if (project.checks?.commands?.length) keys.push('checks.commands');
   return keys;
 }
 
 /** Removes capability-granting keys from untrusted project settings (deny rules always apply). */
 export function restrictUntrustedProject(project: SettingsInput): SettingsInput {
-  const { mcpServers: _m, providers: _p, trustedProjects: _t, permissions, ...rest } = project;
+  const {
+    mcpServers: _m,
+    providers: _p,
+    trustedProjects: _t,
+    permissions,
+    checks,
+    ...rest
+  } = project;
   return {
     ...rest,
+    // Custom check commands run project-defined shell commands; only `enabled` is honored.
+    ...(checks?.enabled !== undefined ? { checks: { enabled: checks.enabled } } : {}),
     ...(permissions?.deny ? { permissions: { deny: permissions.deny } } : {}),
   };
 }

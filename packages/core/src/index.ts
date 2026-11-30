@@ -11,3 +11,4 @@ export * from './tools/index.js';
 export * from './workspace.js';
 export * from './mentions.js';
 export * from './git.js';
+export * from './checks.js';

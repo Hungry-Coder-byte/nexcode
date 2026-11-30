@@ -106,6 +106,31 @@ Background processes started by the agent are not subject to it.
 
 `object` (string → string), default `{}` — custom keyboard shortcut bindings.
 
+### checks
+
+`object`, default `{ "enabled": true, "commands": [] }` — project checks that run after the agent
+edits files, with any problems in the edited files sent back to the model so it can fix them.
+
+With `commands` empty, Nexcode uses what it finds in the project: `tsc` (with `tsconfig.json`),
+`eslint` (with an ESLint config), `ruff` for Python and `go vet` for Go. Set `commands` to choose
+your own; `{files}` is replaced by the edited files matching `files`:
+
+```json
+{
+  "checks": {
+    "commands": [
+      { "name": "types", "command": "pnpm tsc --noEmit", "files": "**/*.{ts,tsx}" },
+      { "name": "lint", "command": "pnpm eslint {files}", "files": "**/*.{ts,tsx}" }
+    ]
+  }
+}
+```
+
+Checks run project code (configs and plugins), so they ask for permission like a command
+(`run_checks`; **always allow** remembers it, and **full-auto** runs them). One answer covers the
+rest of the session. A project's own `.nexcode/settings.json` can turn checks off but can only set
+`commands` once you trust the project.
+
 ### pricing
 
 `object` (string → price), default `{}` — model prices used for the cost estimates in the desktop

@@ -6,6 +6,12 @@ import { DiffView } from './Chat';
 
 function preview(toolName: string, input: Record<string, unknown>): React.ReactNode {
   const str = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v, null, 2));
+  if (toolName === 'run_checks' && Array.isArray(input.commands))
+    return (
+      <pre className="whitespace-pre-wrap rounded-md bg-[var(--bg-subtle)] p-2 font-mono text-xs">
+        {input.commands.map((c) => `$ ${str(c)}`).join('\n')}
+      </pre>
+    );
   if (toolName === 'shell')
     return (
       <pre className="whitespace-pre-wrap rounded-md bg-[var(--bg-subtle)] p-2 font-mono text-xs">

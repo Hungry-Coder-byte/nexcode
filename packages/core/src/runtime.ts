@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { ModelInfo, PermissionDecision, ProviderId, Session } from '@nexcode/shared';
 import { getProvider, type LLMProvider, type ProviderConfig } from '@nexcode/providers';
 import { Agent } from './agent.js';
+import { detectChecks } from './checks.js';
 import { buildSystemPrompt, gitStatus, readProjectInstructions } from './context.js';
 import type { SecretStore } from './credentials.js';
 import { McpManager } from './mcp.js';
@@ -170,12 +171,19 @@ export async function createAgentSession(opts: AgentSessionOptions): Promise<Age
     instructions,
   });
 
+  const checks = settings.checks.enabled
+    ? settings.checks.commands.length
+      ? settings.checks.commands
+      : detectChecks(workspace.root)
+    : [];
+
   const agent = new Agent({
     provider,
     providerConfig: config,
     model,
     workspace,
     systemPrompt,
+    checks,
     permissions,
     requestPermission: opts.requestPermission,
     tools: [...builtinTools(), ...mcp.tools()],
