@@ -77,7 +77,7 @@ describe('runHooks', () => {
     // timeout has to kill the whole process group, not just the shell.
     const t0 = Date.now();
     const t = await runHooks(
-      hooks({ Stop: [{ command: `${slow}; echo done`, timeoutMs: 300 }] }),
+      hooks({ Stop: [{ command: `${slow} && echo done`, timeoutMs: 300 }] }),
       'Stop',
       {
         cwd: dir,
