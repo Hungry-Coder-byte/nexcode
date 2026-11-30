@@ -1,7 +1,7 @@
 {
   "name": "@nexcode/desktop",
   "productName": "Nexcode",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "Nexcode desktop — a multi-provider AI coding agent",
   "license": "MIT",

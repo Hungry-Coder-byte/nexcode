@@ -1,5 +1,11 @@
 # @nexcode/desktop
 
+## 0.1.5
+
+### Patch Changes
+
+- Desktop (macOS): far fewer keychain password prompts. Each API key is read from the keychain at most once per run instead of on every chat and model list, and the app keeps the same identity across updates, so choosing "Always Allow" once keeps working after future updates.
+
 ## 0.1.4
 
 ### Patch Changes
