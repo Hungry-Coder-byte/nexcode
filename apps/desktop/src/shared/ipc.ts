@@ -151,6 +151,8 @@ export interface NexcodeApi {
   };
   files: {
     list(cwd: string, rel: string): Promise<DirEntry[]>;
+    /** Workspace paths matching an @-mention query (folders end with `/`), best first. */
+    search(cwd: string, query: string): Promise<string[]>;
     read(cwd: string, rel: string): Promise<{ content: string; binary: boolean; size: number }>;
     changed(sessionId: string): Promise<ChangedFile[]>;
     revert(sessionId: string, absPath: string): Promise<void>;

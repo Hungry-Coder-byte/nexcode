@@ -55,6 +55,8 @@ export type Usage = z.infer<typeof UsageSchema>;
 export const TextPartSchema = z.object({
   type: z.literal('text'),
   text: z.string(),
+  /** Set on text added for an @-mentioned file or folder: its workspace-relative path. */
+  attachment: z.string().optional(),
 });
 export type TextPart = z.infer<typeof TextPartSchema>;
 

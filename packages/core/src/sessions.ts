@@ -276,7 +276,8 @@ export class SessionStore {
         '',
       );
       for (const p of m.content) {
-        if (p.type === 'text') lines.push(p.text, '');
+        if (p.type === 'text' && p.attachment) lines.push(`_[attached ${p.attachment}]_`, '');
+        else if (p.type === 'text') lines.push(p.text, '');
         else if (p.type === 'image') lines.push('_[image attached]_', '');
         else if (p.type === 'tool_call')
           lines.push(

@@ -43,6 +43,7 @@ import {
   type ToolKind,
 } from './tools/types.js';
 import type { Workspace } from './workspace.js';
+import { expandMentions } from './mentions.js';
 
 export type DoneReason = 'completed' | 'max_turns' | 'aborted' | 'error' | 'refusal' | 'max_tokens';
 
@@ -288,7 +289,7 @@ export class Agent {
     signal: AbortSignal,
     ch: Channel<AgentEvent>,
   ): Promise<void> {
-    const userMessage = createMessage('user', input);
+    const userMessage = createMessage('user', await expandMentions(input, this.opts.workspace));
     const turnId = userMessage.id;
     ch.push({ type: 'turn_start', turnId });
     await this.push(ch, userMessage);

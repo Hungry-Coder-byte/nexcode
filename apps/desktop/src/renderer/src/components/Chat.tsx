@@ -4,6 +4,8 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  FileText,
+  Folder,
   ImagePlus,
   Loader2,
   PanelRight,
@@ -36,6 +38,7 @@ import {
 } from '@/lib/store';
 import { cn, formatTokens } from '@/lib/utils';
 import { Markdown } from './Markdown';
+import { useMentionPicker } from './MentionPicker';
 import { SidebarToggle } from './Sidebar';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -172,6 +175,26 @@ function ToolCard({
   );
 }
 
+/** Files and folders attached to a user message with @-mentions. */
+function MentionChips({ parts }: { parts: ContentPart[] }) {
+  const paths = parts.flatMap((p) => (p.type === 'text' && p.attachment ? [p.attachment] : []));
+  if (!paths.length) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1" aria-label="Attached files">
+      {paths.map((p) => (
+        <span
+          key={p}
+          title={`${p} was attached to this message`}
+          className="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg-muted)]"
+        >
+          {p.endsWith('/') ? <Folder size={11} /> : <FileText size={11} />}
+          <span className="truncate">{p}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 const MessageRow = memo(function MessageRow({
   m,
   s,
@@ -201,7 +224,7 @@ const MessageRow = memo(function MessageRow({
               </div>
             )}
             {m.content.map((p, i) =>
-              p.type === 'text' ? (
+              p.type === 'text' && p.attachment ? null : p.type === 'text' ? (
                 <div key={i} className="whitespace-pre-wrap">
                   {m.isSummary ? <Markdown text={p.text} /> : p.text}
                 </div>
@@ -214,6 +237,7 @@ const MessageRow = memo(function MessageRow({
                 />
               ) : null,
             )}
+            <MentionChips parts={m.content} />
           </div>
           {canUndo && !m.isSummary && (
             <div className="mt-0.5 flex justify-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
@@ -368,6 +392,7 @@ function Composer({ s }: { s: SessionState }) {
   const [text, setText] = useState('');
   const [images, setImages] = useState<Attachment[]>([]);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const mentions = useMentionPicker({ cwd: s.cwd, text, setText, textarea: ref });
 
   useEffect(() => {
     const el = ref.current;
@@ -414,7 +439,8 @@ function Composer({ s }: { s: SessionState }) {
 
   return (
     <div className="bg-[var(--bg)] px-4 pb-4 pt-1">
-      <div className="composer @container mx-auto max-w-3xl rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-sm transition-[box-shadow,background-color,border-color] duration-150">
+      <div className="composer @container mx-auto max-w-3xl rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-sm transition-[box-shadow,background-color,border-color] duration-150 relative">
+        {mentions.popup}
         {images.length > 0 && (
           <div className="flex gap-2 px-3 pt-2">
             {images.map((img, i) => (
@@ -447,8 +473,14 @@ function Composer({ s }: { s: SessionState }) {
               : 'Ask Nexcode to build, fix or explain something…'
           }
           className="composer-input block max-h-60 w-full resize-none border-0 bg-transparent px-3.5 pt-3 text-sm leading-relaxed outline-none ring-0 placeholder:text-[var(--fg-muted)]"
-          onChange={(e) => setText(e.target.value)}
+          {...mentions.ariaProps}
+          onChange={(e) => {
+            setText(e.target.value);
+            mentions.trackCaret();
+          }}
+          onSelect={mentions.trackCaret}
           onKeyDown={(e) => {
+            if (mentions.onKeyDown(e)) return;
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();

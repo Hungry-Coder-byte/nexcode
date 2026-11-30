@@ -15,10 +15,12 @@ import {
   displayPath,
   globalSettingsPath,
   isBinary,
+  listWorkspaceFiles,
   McpManager,
   McpServerSchema,
   readSettingsFile,
   resolveInWorkspace,
+  rankPaths,
   resolveProviderConfig,
   SettingsSchema,
   trustProject,
@@ -313,6 +315,19 @@ export function registerIpc(deps: {
       .sort((a, b) =>
         a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1,
       );
+  });
+  // @-mention picker: ranked workspace paths. The file list is cached briefly per folder so
+  // typing stays fast in large repositories.
+  const fileLists = new Map<string, { at: number; files: Promise<string[]> }>();
+  handle('files:search', z.tuple([z.string().min(1), str]), async (cwd, query) => {
+    const ws = await createWorkspace(cwd);
+    let hit = fileLists.get(ws.root);
+    if (!hit || Date.now() - hit.at > 10_000) {
+      hit = { at: Date.now(), files: listWorkspaceFiles(ws.root) };
+      fileLists.set(ws.root, hit);
+      hit.files.catch(() => fileLists.delete(ws.root));
+    }
+    return rankPaths(await hit.files, query, 30);
   });
   handle('files:read', z.tuple([z.string().min(1), str]), async (cwd, rel) => {
     const ws = await createWorkspace(cwd);

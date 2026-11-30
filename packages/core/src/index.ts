@@ -9,3 +9,4 @@ export * from './sessions.js';
 export * from './settings.js';
 export * from './tools/index.js';
 export * from './workspace.js';
+export * from './mentions.js';
