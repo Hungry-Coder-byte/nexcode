@@ -62,6 +62,17 @@ export interface SessionView {
   ignoredProjectKeys: string[];
 }
 
+/** Git state for a session's project, for the Diff panel's commit dialog. */
+export interface GitState {
+  /** False when the project folder is not inside a git repository. */
+  repo: boolean;
+  branch?: string | undefined;
+  /** Files this session changed that git also sees as changed (absolute paths). */
+  changed: string[];
+  /** Branch name proposed for this session's work. */
+  suggestedBranch: string;
+}
+
 export interface ChangedFile {
   path: string;
   absPath: string;
@@ -157,6 +168,16 @@ export interface NexcodeApi {
     changed(sessionId: string): Promise<ChangedFile[]>;
     revert(sessionId: string, absPath: string): Promise<void>;
     accept(sessionId: string, absPath: string): Promise<void>;
+  };
+  git: {
+    state(sessionId: string): Promise<GitState>;
+    /** Drafts a commit message for the given files with the session's model. */
+    draftMessage(sessionId: string, absPaths: string[]): Promise<string>;
+    /** Commits exactly these files, optionally on a new branch first. */
+    commit(
+      sessionId: string,
+      input: { absPaths: string[]; message: string; branch?: string | undefined },
+    ): Promise<{ hash: string; branch: string | undefined }>;
   };
   terminal: {
     create(cwd: string, cols: number, rows: number): Promise<string>;

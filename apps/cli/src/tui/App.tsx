@@ -3,7 +3,13 @@ import Spinner from 'ink-spinner';
 import TextInput from 'ink-text-input';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  changedPaths,
+  COMMIT_MESSAGE_INSTRUCTIONS,
+  commitFiles,
   createAgentSession,
+  diffFor,
+  gitInfo,
+  recentSubjects,
   resolveModel,
   resolveProviderConfig,
   type AgentEvent,
@@ -74,6 +80,7 @@ export const SLASH_COMMANDS: { name: string; help: string }[] = [
   { name: '/clear', help: 'Start a new session' },
   { name: '/compact', help: 'Summarize older messages to free context' },
   { name: '/cost', help: 'Show the estimated cost of this session' },
+  { name: '/commit', help: 'Commit the files this session changed (/commit [message])' },
   { name: '/resume', help: 'Resume a previous session in this folder' },
   { name: '/undo', help: 'Undo the last turn (restores files)' },
   { name: '/permissions', help: 'Show rules and change the permission mode' },
@@ -408,6 +415,39 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
               .filter(Boolean)
               .join('\n'),
           );
+          return;
+        }
+        case '/commit': {
+          if (!s) return;
+          if (s.agent.isRunning) return fail('Wait for the agent to finish before committing.');
+          setBusy(true);
+          try {
+            const repo = await gitInfo(s.workspace.root);
+            if (!repo) return fail('This folder is not a git repository.');
+            const files = await changedPaths(repo.root, await s.agent.changedFiles());
+            if (!files.length)
+              return info('Nothing to commit: this session has no uncommitted changes.');
+            let message = arg;
+            if (!message) {
+              info(`Drafting a commit message with ${s.agent.model.id}…`);
+              const [diff, subjects] = await Promise.all([
+                diffFor(repo.root, files),
+                recentSubjects(repo.root),
+              ]);
+              message = await s.agent.complete(
+                COMMIT_MESSAGE_INSTRUCTIONS,
+                `${subjects.length ? `Recent commit subjects in this repository:\n${subjects.join('\n')}\n\n` : ''}Diff to describe:\n${diff}`,
+              );
+            }
+            const hash = await commitFiles(repo.root, files, message);
+            info(
+              `Committed ${hash} on ${repo.branch ?? 'detached HEAD'} (${String(files.length)} ${files.length === 1 ? 'file' : 'files'}):\n${message}`,
+            );
+          } catch (err) {
+            fail(errorMessage(err));
+          } finally {
+            setBusy(false);
+          }
           return;
         }
         case '/compact':

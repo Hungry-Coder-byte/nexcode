@@ -196,6 +196,15 @@ export class Agent {
   }
 
   /** User turns in this session, oldest first. */
+  /** Absolute paths of every file this session's turns changed (from their checkpoints). */
+  async changedFiles(): Promise<string[]> {
+    const cp = this.checkpoints;
+    if (!cp) return [];
+    const files = new Set<string>();
+    for (const t of this.turns()) for (const f of await cp.filesChanged(t.turnId)) files.add(f);
+    return [...files];
+  }
+
   turns(): { turnId: string; text: string; createdAt: string }[] {
     return this.messages
       .filter(isTurnStart)
@@ -230,6 +239,33 @@ export class Agent {
       );
     }
     return { restoredFiles, removedMessages, turnId: target };
+  }
+
+  /**
+   * One-off request to the session's model outside the conversation (e.g. drafting a commit
+   * message). Not added to the history; returns the reply text.
+   */
+  async complete(
+    system: string,
+    prompt: string,
+    signal: AbortSignal = new AbortController().signal,
+    maxOutputTokens = 1_000,
+  ): Promise<string> {
+    let text = '';
+    for await (const ev of this.opts.provider.stream(
+      {
+        config: this.opts.providerConfig,
+        model: this.opts.model.id,
+        system,
+        messages: [createMessage('user', prompt)],
+        maxOutputTokens,
+      },
+      signal,
+    )) {
+      if (ev.type === 'text_delta') text += ev.text;
+      else if (ev.type === 'error') throw ev.error;
+    }
+    return text.trim();
   }
 
   /** Summarizes older history into a single message. Returns false if there was nothing to compact. */
