@@ -206,6 +206,10 @@ export function applyEvent(sessionId: string, e: AgentEvent): void {
         agentLog: (s.agentLog + e.chunk).slice(-200_000),
       }));
       break;
+    case 'hook':
+      if (e.blocked) toast(`${e.event} hook`, { description: e.message });
+      else toast.warning(e.message);
+      break;
     case 'checks':
       patchSession(sessionId, (s) => {
         const prev = s.results[e.toolCallId];

@@ -49,6 +49,10 @@ import {
 import type { Workspace } from './workspace.js';
 import { expandMentions } from './mentions.js';
 import { formatCheckReport, runChecks, type CheckSpec } from './checks.js';
+import { runHooks, type HookEvent, type HookOutcome, type Hooks } from './hooks.js';
+
+/** How many times a Stop hook may send the agent back to work in one turn. */
+const MAX_STOP_CONTINUATIONS = 3;
 import path from 'node:path';
 
 /** Stand-in tool used to ask permission before running project checks (never offered to models). */
@@ -95,6 +99,8 @@ export type AgentEvent =
       reason: string;
     }
   | { type: 'tool_output'; toolCallId: string; chunk: string }
+  /** A hook blocked something or failed to run (shown to the user). */
+  | { type: 'hook'; event: HookEvent; blocked: boolean; message: string }
   /** Project checks ran after edits; `report` was appended to the tool result of `toolCallId`. */
   | { type: 'checks'; toolCallId: string; report: string; problems: number }
   | {
@@ -133,6 +139,8 @@ export interface AgentOptions {
   maxTurns?: number;
   shellTimeoutMs?: number;
   maxOutputTokens?: number;
+  /** Shell commands run on agent events (see hooks.ts). */
+  hooks?: Hooks | undefined;
   /** Set on sub-agents: file snapshots go to this (parent) turn, and `task` is not offered. */
   parentTurnId?: string | undefined;
 }
@@ -365,8 +373,29 @@ export class Agent {
     signal: AbortSignal,
     ch: Channel<AgentEvent>,
   ): Promise<void> {
-    const userMessage = createMessage('user', await expandMentions(input, this.opts.workspace));
+    let content = await expandMentions(input, this.opts.workspace);
+    if (!this.opts.parentTurnId) {
+      const prompt = content
+        .filter(
+          (p): p is Extract<ContentPart, { type: 'text' }> => p.type === 'text' && !p.attachment,
+        )
+        .map((p) => p.text)
+        .join('\n');
+      const hook = await this.hook('UserPromptSubmit', undefined, { prompt }, signal, ch);
+      if (hook.blocked) {
+        ch.push({
+          type: 'error',
+          code: 'hook',
+          message: `A UserPromptSubmit hook blocked this message: ${hook.feedback}`,
+        });
+        return ch.push({ type: 'done', reason: 'error' });
+      }
+      if (hook.output)
+        content = [...content, { type: 'text', text: hook.output, attachment: 'hook context' }];
+    }
+    const userMessage = createMessage('user', content);
     const turnId = userMessage.id;
+    let stopContinuations = 0;
     ch.push({ type: 'turn_start', turnId });
     await this.push(ch, userMessage);
 
@@ -452,6 +481,24 @@ export class Agent {
             message: 'The response was cut off at the output token limit.',
           });
           return ch.push({ type: 'done', reason: 'max_tokens' });
+        }
+        if (!this.opts.parentTurnId && stopContinuations < MAX_STOP_CONTINUATIONS) {
+          const last = this.messages.at(-1);
+          const stop = await this.hook(
+            'Stop',
+            undefined,
+            { lastMessage: last?.role === 'assistant' ? messageText(last) : '' },
+            signal,
+            ch,
+          );
+          if (stop.blocked && !aborted(signal)) {
+            stopContinuations++;
+            await this.push(
+              ch,
+              createMessage('user', `A Stop hook asked you to keep going:\n${stop.feedback}`),
+            );
+            continue;
+          }
         }
         return ch.push({ type: 'done', reason: 'completed' });
       }
@@ -621,6 +668,27 @@ export class Agent {
     });
     this.checksConsent = decision === 'deny' ? 'denied' : 'allowed';
     return decision !== 'deny';
+  }
+
+  /** Runs hooks for an event and reports blocks and failures as `hook` events. */
+  private async hook(
+    event: HookEvent,
+    tool: string | undefined,
+    data: object,
+    signal: AbortSignal,
+    ch: Channel<AgentEvent>,
+  ): Promise<HookOutcome> {
+    if (!this.opts.hooks?.[event].length)
+      return { blocked: false, feedback: '', output: '', warnings: [] };
+    const outcome = await runHooks(
+      this.opts.hooks,
+      event,
+      { cwd: this.opts.workspace.root, sessionId: this.opts.session?.id, tool, data },
+      signal,
+    );
+    for (const w of outcome.warnings) ch.push({ type: 'hook', event, blocked: false, message: w });
+    if (outcome.blocked) ch.push({ type: 'hook', event, blocked: true, message: outcome.feedback });
+    return outcome;
   }
 
   /** Runs a sub-agent for the `task` tool and returns its final report. */
@@ -806,6 +874,20 @@ export class Agent {
         results.set(call.id, result(call, CANCELLED, true));
         return;
       }
+      const pre = await this.hook('PreToolUse', tool.name, { input }, signal, ch);
+      if (pre.blocked) {
+        const msg = `Blocked by a PreToolUse hook: ${pre.feedback}`;
+        results.set(call.id, result(call, msg, true));
+        ch.push({
+          type: 'tool_result',
+          toolCallId: call.id,
+          toolName: call.name,
+          content: msg,
+          isError: true,
+          durationMs: 0,
+        });
+        return;
+      }
       try {
         const out = await tool.execute(input, {
           workspace: this.opts.workspace,
@@ -831,10 +913,18 @@ export class Agent {
         });
         if (aborted(signal) && !out.content) throw abortError();
         const wasCancelled = aborted(signal);
-        const content =
+        let content =
           truncateMiddle(out.content, MAX_TOOL_OUTPUT_CHARS) +
           (wasCancelled ? `\n${CANCELLED}` : '');
         const isError = wasCancelled || (out.isError ?? false);
+        const post = await this.hook(
+          'PostToolUse',
+          tool.name,
+          { input, result: { content: truncateMiddle(content, 20_000), isError } },
+          signal,
+          ch,
+        );
+        if (post.blocked) content += `\n\nFeedback from a PostToolUse hook:\n${post.feedback}`;
         results.set(call.id, result(call, content, isError));
         ch.push({
           type: 'tool_result',

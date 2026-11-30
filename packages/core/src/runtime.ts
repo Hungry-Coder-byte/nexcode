@@ -194,6 +194,7 @@ export async function createAgentSession(opts: AgentSessionOptions): Promise<Age
     workspace,
     systemPrompt,
     checks,
+    hooks: settings.hooks,
     permissions,
     requestPermission: opts.requestPermission,
     tools: [...builtinTools(), ...mcp.tools()],

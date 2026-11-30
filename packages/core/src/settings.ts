@@ -10,6 +10,7 @@ import {
 } from '@nexcode/shared';
 import { z } from 'zod';
 import { CheckSpecSchema } from './checks.js';
+import { HooksSchema } from './hooks.js';
 
 export const McpServerSchema = z.discriminatedUnion('type', [
   z.object({
@@ -75,6 +76,11 @@ export const SettingsSchema = z.object({
       commands: z.array(CheckSpecSchema).default([]),
     })
     .default({ enabled: true, commands: [] }),
+  /**
+   * Shell commands run on agent events (PreToolUse, PostToolUse, UserPromptSubmit, Stop); see
+   * the hooks docs. Project hooks only run in trusted projects.
+   */
+  hooks: HooksSchema,
   /** Desktop app: whether the projects/sessions sidebar is collapsed. */
   sidebarCollapsed: z.boolean().default(false),
   /**
@@ -147,11 +153,25 @@ export function mergeSettings(global: SettingsInput, project: SettingsInput): Se
     const key = id as keyof Settings['providers'];
     providers[key] = ProviderSettingsSchema.parse({ ...providers[key], ...cfg });
   }
-  const { permissions: pp, mcpServers: pm, providers: _pp, checks: pc, ...rest } = project;
+  const {
+    permissions: pp,
+    mcpServers: pm,
+    providers: _pp,
+    checks: pc,
+    hooks: ph,
+    ...rest
+  } = project;
   return SettingsSchema.parse({
     ...g,
     ...rest,
     providers,
+    // Global hooks run first, then (trusted) project hooks.
+    hooks: {
+      PreToolUse: [...g.hooks.PreToolUse, ...(ph?.PreToolUse ?? [])],
+      PostToolUse: [...g.hooks.PostToolUse, ...(ph?.PostToolUse ?? [])],
+      UserPromptSubmit: [...g.hooks.UserPromptSubmit, ...(ph?.UserPromptSubmit ?? [])],
+      Stop: [...g.hooks.Stop, ...(ph?.Stop ?? [])],
+    },
     checks: {
       enabled: pc?.enabled ?? g.checks.enabled,
       commands: pc?.commands?.length ? pc.commands : g.checks.commands,
@@ -189,6 +209,7 @@ export function elevatedProjectKeys(project: SettingsInput): string[] {
   if (project.providers && Object.keys(project.providers).length) keys.push('providers');
   if (project.trustedProjects?.length) keys.push('trustedProjects');
   if (project.checks?.commands?.length) keys.push('checks.commands');
+  if (project.hooks && Object.values(project.hooks).some((h) => h.length)) keys.push('hooks');
   return keys;
 }
 
@@ -200,6 +221,7 @@ export function restrictUntrustedProject(project: SettingsInput): SettingsInput 
     trustedProjects: _t,
     permissions,
     checks,
+    hooks: _h,
     ...rest
   } = project;
   return {

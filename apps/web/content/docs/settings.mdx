@@ -131,6 +131,45 @@ Checks run project code (configs and plugins), so they ask for permission like a
 rest of the session. A project's own `.nexcode/settings.json` can turn checks off but can only set
 `commands` once you trust the project.
 
+### hooks
+
+`object`, default empty — shell commands that run on agent events. Each event takes a list of
+`{ "matcher"?, "command", "timeoutMs"? }`; `matcher` limits tool events to tool names (`|`
+separates alternatives, `*` is a wildcard). The command runs in the project folder with the event
+as JSON on stdin (`event`, `cwd`, `sessionId`, `tool`, `input`, and `result` after a tool) and
+`NEXCODE_EVENT`, `NEXCODE_TOOL`, `NEXCODE_PROJECT_DIR` in its environment.
+
+| Event              | When                              | Exit code `2` means                                     |
+| ------------------ | --------------------------------- | ------------------------------------------------------- |
+| `PreToolUse`       | before a tool runs                | block the tool; stderr is the reason given to the model |
+| `PostToolUse`      | after a tool runs                 | send stderr to the model as feedback on the result      |
+| `UserPromptSubmit` | before your message is sent       | block the message; otherwise stdout is added as context |
+| `Stop`             | when the agent is about to finish | send stderr back and keep going (up to 3 times a turn)  |
+
+Exit `0` continues; any other exit code or a timeout shows a warning and continues.
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "command": "jq -r .input.path | xargs npx prettier --write"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "shell",
+        "command": "grep -q 'git push' && echo 'Ask me before pushing' >&2 && exit 2 || exit 0"
+      }
+    ]
+  }
+}
+```
+
+Hooks run with your permissions and without asking. Hooks in a project's `.nexcode/settings.json`
+only run once you trust the project; global hooks run first.
+
 ### pricing
 
 `object` (string → price), default `{}` — model prices used for the cost estimates in the desktop
