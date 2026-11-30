@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type { McpServerConfig } from '@nexcode/core';
 import type { ModelInfo, PermissionMode, ProviderId } from '@nexcode/shared';
-import type { UpdateStatus } from '../../../shared/ipc';
 import { guard, setState, updateSettings, useStore } from '@/lib/store';
 import { DEFAULT_SHORTCUTS, SHORTCUT_LABELS } from '@/lib/shortcuts';
 import { ProviderCard } from './ProviderSetup';
@@ -525,8 +524,7 @@ function Shortcuts() {
 
 function DataAndAbout() {
   const info = useStore((s) => s.info);
-  const [update, setUpdate] = useState<UpdateStatus>({ state: 'idle' });
-  useEffect(() => window.nexcode.app.onUpdateStatus(setUpdate), []);
+  const update = useStore((s) => s.update);
   if (!info) return null;
   const Path = ({ label, value }: { label: string; value: string }) => (
     <div className="flex items-center gap-2 py-1 text-sm">
@@ -578,7 +576,10 @@ function DataAndAbout() {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => void window.nexcode.app.checkForUpdates().then(setUpdate)}
+            disabled={update.state === 'checking' || update.state === 'downloading'}
+            onClick={() =>
+              void window.nexcode.app.checkForUpdates().then((u) => setState({ update: u }))
+            }
           >
             <RefreshCw size={13} /> Check for updates
           </Button>

@@ -45,7 +45,10 @@ export default defineConfig({
     // Node-targeted builds resolve through the SSR conditions; include ours plus Node defaults.
     resolve: { conditions: ['nexcode-source', 'node', 'import', 'module', 'default'] },
     ssr: { resolve: { conditions: ['nexcode-source', 'node', 'import', 'module', 'default'] } },
-    define: { __NEXCODE_UPDATES__: JSON.stringify(Boolean(process.env.NEXCODE_GITHUB_REPO)) },
+    define: {
+      __NEXCODE_UPDATES__: JSON.stringify(Boolean(process.env.NEXCODE_GITHUB_REPO)),
+      __NEXCODE_REPO__: JSON.stringify(process.env.NEXCODE_GITHUB_REPO ?? ''),
+    },
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/main/index.ts') },

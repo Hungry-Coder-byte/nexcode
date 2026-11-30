@@ -17,6 +17,7 @@ import type {
   Project,
   ProviderState,
   SessionView,
+  UpdateStatus,
 } from '../../../shared/ipc';
 import { errorText } from './utils';
 
@@ -71,6 +72,7 @@ export interface State {
   rightPanel: boolean;
   settingsOpen: boolean;
   settingsTab: string;
+  update: UpdateStatus;
 }
 
 let state: State = {
@@ -84,6 +86,7 @@ let state: State = {
   rightPanel: true,
   settingsOpen: false,
   settingsTab: 'providers',
+  update: { state: 'idle' },
 };
 
 const listeners = new Set<() => void>();
@@ -458,7 +461,25 @@ export async function renameSession(id: string, title: string): Promise<void> {
   await refreshSessions();
 }
 
+let notifiedUpdate: string | undefined;
+
+/** Tracks update status and announces a downloaded update once per version. */
+function applyUpdate(update: UpdateStatus): void {
+  setState({ update });
+  if (update.state !== 'downloaded' || notifiedUpdate === update.version) return;
+  notifiedUpdate = update.version;
+  toast(`Nexcode ${update.version} is ready`, {
+    id: 'nexcode-update',
+    description: 'Restart now to update, or it installs the next time you quit.',
+    duration: Infinity,
+    action: { label: 'Restart', onClick: () => void api().app.installUpdate() },
+  });
+}
+
 export function subscribeToMain(): () => void {
+  void api()
+    .app.updateStatus()
+    .then(applyUpdate, () => undefined);
   const offs = [
     api().agent.onEvent((sid, e) => applyEvent(sid, e)),
     api().agent.onPermission((p) => setState((s) => ({ permissions: [...s.permissions, p] }))),
@@ -466,6 +487,7 @@ export function subscribeToMain(): () => void {
       setState((s) => ({ permissions: s.permissions.filter((p) => p.requestId !== rid) })),
     ),
     api().app.onError((m) => toast.error(m)),
+    api().app.onUpdateStatus(applyUpdate),
   ];
   return () => offs.forEach((off) => off());
 }
