@@ -4,6 +4,7 @@ import {
   EMPTY_USAGE,
   errorMessage,
   messageText,
+  modelKey,
   truncateMiddle,
   type ContentPart,
   type Message,
@@ -343,6 +344,7 @@ export class Agent {
 
       const assistant = result.assistant ?? createMessage('assistant', []);
       assistant.usage = result.usage;
+      assistant.model = modelKey(this.opts.provider.id, this.opts.model.id);
       await this.push(ch, assistant);
 
       const calls = assistant.content.filter((p): p is ToolCallPart => p.type === 'tool_call');

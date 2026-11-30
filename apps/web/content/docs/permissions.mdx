@@ -5,14 +5,21 @@ Nexcode decides for every tool call whether to run it, ask you, or block it. You
 
 ## Permission modes
 
-| Mode            | File edits | Shell commands, web fetches, MCP tools | Dangerous commands |
-| --------------- | ---------- | -------------------------------------- | ------------------ |
-| `ask` (default) | Ask        | Ask                                    | Ask                |
-| `auto-edit`     | Allowed    | Ask                                    | Ask                |
-| `full-auto`     | Allowed    | Allowed                                | **Ask**            |
+| Mode            | File edits  | Shell commands, web fetches, MCP tools | Dangerous commands |
+| --------------- | ----------- | -------------------------------------- | ------------------ |
+| `plan`          | **Blocked** | Blocked (web fetches ask)              | Blocked            |
+| `ask` (default) | Ask         | Ask                                    | Ask                |
+| `auto-edit`     | Allowed     | Ask                                    | Ask                |
+| `full-auto`     | Allowed     | Allowed                                | **Ask**            |
 
 Read-only tools — `read_file`, `list_dir`, `glob`, `grep`, `shell_output` — and the agent’s task
 list (`todo_write`) never need approval.
+
+**Plan mode** is for working out an approach before anything changes: the agent can only read
+the project (and fetch web pages, after asking), and replies with a numbered plan naming the files
+to change, how to verify the result and any risks. In the desktop app, **Implement, ask first** or
+**Implement with auto-edit** under the plan switches mode and starts the work; in the CLI, switch
+mode with **Shift+Tab** and ask it to go ahead.
 
 Set the mode:
 
@@ -30,9 +37,11 @@ For each tool call, Nexcode checks in this order:
 1. **Deny rules** — if one matches, the call is blocked. This applies to every tool, including
    read-only ones.
 2. **Read-only tools** are allowed.
-3. **Dangerous shell commands** always ask, whatever the mode and allow rules say.
-4. **Allow rules** — if they match, the call runs without asking.
-5. Otherwise the **mode** decides (see the table above).
+3. In **plan mode**, file edits, shell commands and MCP tools are blocked, even if an allow rule
+   matches.
+4. **Dangerous shell commands** always ask, whatever the mode and allow rules say.
+5. **Allow rules** — if they match, the call runs without asking.
+6. Otherwise the **mode** decides (see the table above).
 
 ## Rule syntax
 

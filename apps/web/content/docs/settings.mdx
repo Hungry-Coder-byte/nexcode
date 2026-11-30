@@ -106,6 +106,26 @@ Background processes started by the agent are not subject to it.
 
 `object` (string → string), default `{}` — custom keyboard shortcut bindings.
 
+### pricing
+
+`object` (string → price), default `{}` — model prices used for the cost estimates in the desktop
+app (composer and **Usage** tab) and the CLI (status line, `/cost`, end of `-p` runs). Keys are
+`provider/model`, or a pattern with `*`. Prices are USD per million tokens; `cacheRead`,
+`cacheWrite` and `longContext` are optional. Your entries override the built-in list of current
+Anthropic, OpenAI and Gemini prices; local Ollama models are always free.
+
+```json
+{
+  "pricing": {
+    "openai-compatible/qwen3-coder": { "input": 0.4, "output": 1.6 },
+    "openai/gpt-5*": { "input": 1.25, "output": 10, "cacheRead": 0.125 }
+  }
+}
+```
+
+Costs are estimates from each provider's reported token usage and list prices; your bill can
+differ (discounts, batch or priority tiers, taxes).
+
 ### trustedProjects
 
 `string[]`, default `[]` — absolute project folders whose `.nexcode/settings.json` may grant

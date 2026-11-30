@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import {
   GLOBAL_CONFIG_DIRNAME,
+  ModelPriceSchema,
   PermissionModeSchema,
   PROJECT_CONFIG_DIRNAME,
   ProviderIdSchema,
@@ -57,6 +58,11 @@ export const SettingsSchema = z.object({
   /** Telemetry is off by default and Nexcode ships no telemetry endpoint. */
   telemetry: z.boolean().default(false),
   shortcuts: z.record(z.string(), z.string()).default({}),
+  /**
+   * Model prices (USD per 1M tokens) keyed `provider/model`, e.g. `openai-compatible/llama-3.3`
+   * or a `*` pattern such as `openai/gpt-5*`. Overrides and extends the built-in table.
+   */
+  pricing: z.record(z.string(), ModelPriceSchema).default({}),
   /** Desktop app: whether the projects/sessions sidebar is collapsed. */
   sidebarCollapsed: z.boolean().default(false),
   /**

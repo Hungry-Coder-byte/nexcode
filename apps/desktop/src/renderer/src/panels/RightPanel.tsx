@@ -27,7 +27,9 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { languageFor } from '@/lib/monaco';
 import { guard, useStore, type SessionState } from '@/lib/store';
+import { estimateSessionsCost, useSessionCost } from '@/lib/cost';
 import { cn, formatTokens } from '@/lib/utils';
+import { costOf, formatUsd, modelKey, PRICES_CHECKED, priceFor } from '@nexcode/shared';
 
 function useDark(): boolean {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
@@ -481,6 +483,16 @@ function TodosPanel({ s }: { s: SessionState }) {
 
 function UsagePanel({ s }: { s: SessionState }) {
   const sessions = useStore((st) => st.sessions);
+  const overrides = useStore((st) => st.settings?.pricing);
+  const cost = useSessionCost(s);
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+  const allCost = estimateSessionsCost(sessions, overrides);
+  const monthCost = estimateSessionsCost(
+    sessions.filter((x) => x.updatedAt >= monthStart),
+    overrides,
+  );
+  const usd = (c: { usd: number; unpriced: string[] }) =>
+    `${formatUsd(c.usd)}${c.unpriced.length ? '+' : ''}`;
   const perMessage = s.messages.filter((m) => m.usage);
   const all = sessions.reduce(
     (a, x) => ({
@@ -506,6 +518,16 @@ function UsagePanel({ s }: { s: SessionState }) {
         <Row label="Cache read tokens" value={s.usage.cacheReadTokens} />
         <Row label="Cache write tokens" value={s.usage.cacheWriteTokens} />
         <Row label="Output tokens" value={s.usage.outputTokens} />
+        <div className="flex justify-between py-0.5 text-sm font-medium">
+          <span>Estimated cost</span>
+          <span className="font-mono">{usd(cost)}</span>
+        </div>
+        {cost.unpriced.length > 0 && (
+          <p className="text-[11px] text-amber-700 dark:text-amber-400">
+            No price for {cost.unpriced.join(', ')}. Add one under <code>pricing</code> in
+            settings.json to include it.
+          </p>
+        )}
         <div
           className="mt-2 h-1.5 overflow-hidden rounded bg-[var(--bg-muted)]"
           title="Last request input vs. context window"
@@ -539,6 +561,12 @@ function UsagePanel({ s }: { s: SessionState }) {
               <span>
                 {formatTokens((m.usage?.inputTokens ?? 0) + (m.usage?.cacheReadTokens ?? 0))} in ·{' '}
                 {formatTokens(m.usage?.outputTokens ?? 0)} out
+                {(() => {
+                  const price = m.usage
+                    ? priceFor(m.model ?? modelKey(s.model.providerId, s.model.id), overrides)
+                    : undefined;
+                  return price && m.usage ? ` · ${formatUsd(costOf(m.usage, price))}` : '';
+                })()}
               </span>
             </li>
           ))}
@@ -551,8 +579,18 @@ function UsagePanel({ s }: { s: SessionState }) {
         <Row label="Input tokens" value={all.input} />
         <Row label="of which cached" value={all.cached} />
         <Row label="Output tokens" value={all.output} />
+        <div className="flex justify-between py-0.5 text-sm">
+          <span className="text-[var(--fg-muted)]">Estimated cost</span>
+          <span className="font-mono">≈ {usd(allCost)}</span>
+        </div>
+        <div className="flex justify-between py-0.5 text-sm">
+          <span className="text-[var(--fg-muted)]">Sessions active this month</span>
+          <span className="font-mono">≈ {usd(monthCost)}</span>
+        </div>
         <p className="mt-1 text-[11px] text-[var(--fg-muted)]">
-          Counts come from each provider’s usage data.
+          Counts come from each provider’s usage data. Costs use list prices checked{' '}
+          {PRICES_CHECKED} (override them under <code>pricing</code> in settings.json); totals
+          across sessions price each session at its current model. Local models are free.
         </p>
       </section>
     </div>

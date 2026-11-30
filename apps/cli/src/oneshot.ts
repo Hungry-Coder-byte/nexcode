@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline/promises';
 import chalk from 'chalk';
+import { conversationCost, formatUsd, modelKey } from '@nexcode/shared';
 import { createAgentSession, type PermissionRequest } from '@nexcode/core';
 import type { PermissionDecision, PermissionMode } from '@nexcode/shared';
 import { cliEnv, loadCliSettings, resolveSelection } from './env.js';
@@ -112,7 +113,7 @@ export async function runOneShot(opts: OneShotOptions): Promise<number> {
             const u = session.agent.totalUsage;
             err(
               chalk.dim(
-                `\n${e.reason} · ${selection.provider.displayName} ${selection.modelId} · ${formatTokens(u.inputTokens + u.cacheReadTokens)} in / ${formatTokens(u.outputTokens)} out · session ${session.session.id}\n`,
+                `\n${e.reason} · ${selection.provider.displayName} ${selection.modelId} · ${formatTokens(u.inputTokens + u.cacheReadTokens)} in / ${formatTokens(u.outputTokens)} out · ${costLabel(session.agent.messages, modelKey(selection.provider.id, selection.modelId), settings.pricing)} · session ${session.session.id}\n`,
               ),
             );
           }
@@ -126,4 +127,13 @@ export async function runOneShot(opts: OneShotOptions): Promise<number> {
     await session.dispose();
   }
   return exit;
+}
+
+function costLabel(
+  messages: Parameters<typeof conversationCost>[0],
+  model: string,
+  pricing: Parameters<typeof conversationCost>[2],
+): string {
+  const c = conversationCost(messages, model, pricing);
+  return c.unpriced.length && c.usd === 0 ? 'cost unknown' : `≈ ${formatUsd(c.usd)}`;
 }

@@ -135,6 +135,8 @@ export const MessageSchema = z.object({
   createdAt: z.iso.datetime(),
   /** Usage attributed to producing this (assistant) message. */
   usage: UsageSchema.optional(),
+  /** `provider/model` that produced this (assistant) message, used to price its usage. */
+  model: z.string().optional(),
   /** Marks a synthetic summary produced by context compaction. */
   isSummary: z.boolean().optional(),
 });

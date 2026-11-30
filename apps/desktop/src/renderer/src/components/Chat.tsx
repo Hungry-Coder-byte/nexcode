@@ -26,6 +26,7 @@ import type {
   PermissionMode,
   ProviderId,
 } from '@nexcode/shared';
+import { formatUsd, PRICES_CHECKED } from '@nexcode/shared';
 import {
   send,
   setMode,
@@ -38,6 +39,7 @@ import {
   type ToolResultState,
 } from '@/lib/store';
 import { cn, formatTokens } from '@/lib/utils';
+import { useSessionCost } from '@/lib/cost';
 import { Markdown } from './Markdown';
 import { useMentionPicker } from './MentionPicker';
 import { SidebarToggle } from './Sidebar';
@@ -422,6 +424,33 @@ interface Attachment {
   data: string;
 }
 
+/** Estimated session cost (and token totals when there is room) next to the send button. */
+function SessionCost({ s }: { s: SessionState }) {
+  const cost = useSessionCost(s);
+  const tokens = `${formatTokens(s.usage.inputTokens + s.usage.cacheReadTokens)} in / ${formatTokens(s.usage.outputTokens)} out`;
+  const unknown = cost.unpriced.length > 0;
+  const title = [
+    `Estimated cost of this session: ${formatUsd(cost.usd)}`,
+    unknown
+      ? `No price for ${cost.unpriced.join(', ')}; add one under "pricing" in settings.json.`
+      : undefined,
+    `Tokens: ${tokens} (input includes cached)`,
+    `Prices checked ${PRICES_CHECKED}; local models are free.`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return (
+    <span
+      className="whitespace-nowrap text-[10px] tabular-nums text-[var(--fg-muted)]"
+      title={title}
+      aria-label={`Session cost ${unknown && cost.usd === 0 ? 'unknown' : formatUsd(cost.usd)}`}
+    >
+      {unknown && cost.usd === 0 ? '$ –' : `${formatUsd(cost.usd)}${unknown ? '+' : ''}`}
+      <span className="hidden @md:inline"> · {tokens}</span>
+    </span>
+  );
+}
+
 function Composer({ s }: { s: SessionState }) {
   const [text, setText] = useState('');
   const [images, setImages] = useState<Attachment[]>([]);
@@ -581,13 +610,7 @@ function Composer({ s }: { s: SessionState }) {
             ))}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <span
-              className="hidden whitespace-nowrap text-[10px] tabular-nums text-[var(--fg-muted)] @md:inline"
-              title="Session tokens (input incl. cached / output)"
-            >
-              {formatTokens(s.usage.inputTokens + s.usage.cacheReadTokens)} /{' '}
-              {formatTokens(s.usage.outputTokens)}
-            </span>
+            <SessionCost s={s} />
             {s.running ? (
               <Button
                 size="icon"
