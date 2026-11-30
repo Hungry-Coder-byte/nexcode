@@ -347,3 +347,27 @@ test('worktrees: start a session in a worktree, then remove it with its branch',
   expect(git('worktree', 'list')).not.toContain('nexcode/');
   expect(git('branch', '--list', 'nexcode/*')).toBe('');
 });
+
+test('custom slash commands: pick /review from the picker and send it', async () => {
+  ctx = await launchSeeded(2);
+  const { page } = ctx;
+  const dir = path.join(project ?? '', '.nexcode', 'commands');
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    path.join(dir, 'review.md'),
+    '---\ndescription: Review a file for bugs\n---\nReview $ARGUMENTS for bugs.',
+  );
+  await page.getByRole('button', { name: /Long session/ }).click();
+  const composer = page.getByLabel('Message Nexcode');
+  await composer.fill('');
+  await composer.pressSequentially('/re');
+  const option = page.getByRole('option', { name: /\/review/ });
+  await expect(option).toBeVisible();
+  await expect(option).toContainText('Review a file for bugs');
+  await composer.press('Enter');
+  await expect(composer).toHaveValue('/review ');
+  await composer.pressSequentially('src/app.ts');
+  await composer.press('Enter');
+  await expect(page.getByLabel('Attached files').last()).toContainText('command /review');
+  await expect(page.getByText('/review src/app.ts')).toBeVisible();
+});

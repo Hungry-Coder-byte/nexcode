@@ -101,6 +101,26 @@ session's menu has **Merge … into project** and **Remove worktree…**.
 Worktrees start without untracked folders such as `node_modules`: install dependencies there first
 if the task needs to build or run tests.
 
+## Custom commands
+
+Save prompts you use often as Markdown files and run them as slash commands:
+
+- `.nexcode/commands/<name>.md` in a project (commit it to share with your team), or
+- `~/.nexcode/commands/<name>.md` for your own, in every project.
+
+```markdown
+---
+description: Review a file for bugs and missing tests
+---
+
+Review $ARGUMENTS for bugs, edge cases and missing tests. List problems by severity.
+```
+
+`/review src/api/auth.ts` then sends that prompt with `$ARGUMENTS` replaced (without
+`$ARGUMENTS`, what you type after the command is appended). A project command overrides a global
+one with the same name. Custom commands show up in `/help` and in the CLI's suggestions; in the
+desktop app, typing `/` opens a picker.
+
 ## Mentioning files
 
 Write `@path` in a prompt to hand the agent a file's contents, or a folder's listing, with your

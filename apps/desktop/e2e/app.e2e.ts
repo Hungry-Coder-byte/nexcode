@@ -33,6 +33,7 @@ test('first run shows onboarding with providers and coming-soon entries', async 
   expect(surface.bridge).toEqual([
     'agent',
     'app',
+    'commands',
     'files',
     'git',
     'mcp',

@@ -12,6 +12,7 @@ import {
   PanelRight,
   RotateCcw,
   Square,
+  SquareSlash,
   Wrench,
   X,
 } from 'lucide-react';
@@ -26,7 +27,7 @@ import type {
   PermissionMode,
   ProviderId,
 } from '@nexcode/shared';
-import { formatUsd, PRICES_CHECKED } from '@nexcode/shared';
+import { expandCommand, formatUsd, parseSlash, PRICES_CHECKED } from '@nexcode/shared';
 import {
   send,
   setMode,
@@ -41,6 +42,7 @@ import {
 import { cn, formatTokens } from '@/lib/utils';
 import { useSessionCost } from '@/lib/cost';
 import { Markdown } from './Markdown';
+import { useCommandPicker } from './CommandPicker';
 import { useMentionPicker } from './MentionPicker';
 import { SidebarToggle } from './Sidebar';
 import { Badge } from './ui/badge';
@@ -191,7 +193,13 @@ function MentionChips({ parts }: { parts: ContentPart[] }) {
           title={`${p} was attached to this message`}
           className="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg-muted)]"
         >
-          {p.endsWith('/') ? <Folder size={11} /> : <FileText size={11} />}
+          {p.startsWith('command ') ? (
+            <SquareSlash size={11} />
+          ) : p.endsWith('/') ? (
+            <Folder size={11} />
+          ) : (
+            <FileText size={11} />
+          )}
           <span className="truncate">{p}</span>
         </span>
       ))}
@@ -496,6 +504,7 @@ function Composer({ s }: { s: SessionState }) {
   const [images, setImages] = useState<Attachment[]>([]);
   const ref = useRef<HTMLTextAreaElement>(null);
   const mentions = useMentionPicker({ cwd: s.cwd, text, setText, textarea: ref });
+  const slash = useCommandPicker({ cwd: s.cwd, text, setText, textarea: ref });
 
   useEffect(() => {
     const el = ref.current;
@@ -531,9 +540,21 @@ function Composer({ s }: { s: SessionState }) {
   const submit = (): void => {
     const t = text.trim();
     if ((!t && images.length === 0) || s.running) return;
+    // "/review src/a.ts": the typed text plus the command's expanded prompt for the model.
+    const slashCmd = parseSlash(t);
+    const custom = slashCmd && slash.commands.find((c) => c.name === slashCmd.name);
     const content: ContentPart[] = [
       ...images.map((i) => ({ type: 'image' as const, mediaType: i.mediaType, data: i.data })),
       ...(t ? [{ type: 'text' as const, text: t }] : []),
+      ...(custom
+        ? [
+            {
+              type: 'text' as const,
+              text: expandCommand(custom, slashCmd.args),
+              attachment: `command /${custom.name}`,
+            },
+          ]
+        : []),
     ];
     setText('');
     setImages([]);
@@ -544,6 +565,7 @@ function Composer({ s }: { s: SessionState }) {
     <div className="bg-[var(--bg)] px-4 pb-4 pt-1">
       <div className="composer @container mx-auto max-w-3xl rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-sm transition-[box-shadow,background-color,border-color] duration-150 relative">
         {mentions.popup}
+        {slash.popup}
         {images.length > 0 && (
           <div className="flex gap-2 px-3 pt-2">
             {images.map((img, i) => (
@@ -577,13 +599,14 @@ function Composer({ s }: { s: SessionState }) {
           }
           className="composer-input block max-h-60 w-full resize-none border-0 bg-transparent px-3.5 pt-3 text-sm leading-relaxed outline-none ring-0 placeholder:text-[var(--fg-muted)]"
           {...mentions.ariaProps}
+          {...slash.ariaProps}
           onChange={(e) => {
             setText(e.target.value);
             mentions.trackCaret();
           }}
           onSelect={mentions.trackCaret}
           onKeyDown={(e) => {
-            if (mentions.onKeyDown(e)) return;
+            if (mentions.onKeyDown(e) || slash.onKeyDown(e)) return;
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();

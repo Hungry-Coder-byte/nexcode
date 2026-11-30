@@ -80,6 +80,9 @@ const api: NexcodeApi = {
     revert: invoke('files:revert'),
     accept: invoke('files:accept'),
   },
+  commands: {
+    list: invoke('commands:list'),
+  },
   git: {
     state: invoke('git:state'),
     draftMessage: invoke('git:draft-message'),
