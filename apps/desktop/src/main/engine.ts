@@ -3,6 +3,7 @@ import {
   createAgentSession,
   displayPath,
   isBinary,
+  CachedSecretStore,
   KeychainSecretStore,
   loadSettings,
   resolveModel,
@@ -38,7 +39,9 @@ interface LiveSession {
  */
 export class Engine {
   /** NEXCODE_KEYCHAIN_SERVICE lets e2e runs use their own keychain items, never the user's keys. */
-  readonly secrets = new KeychainSecretStore(process.env.NEXCODE_KEYCHAIN_SERVICE || undefined);
+  readonly secrets = new CachedSecretStore(
+    new KeychainSecretStore(process.env.NEXCODE_KEYCHAIN_SERVICE || undefined),
+  );
   readonly store = new SessionStore(dataDir());
   private readonly live = new Map<string, LiveSession>();
   private readonly pending = new Map<

@@ -46,6 +46,38 @@ export class KeychainSecretStore implements SecretStore {
   }
 }
 
+/**
+ * Wraps a SecretStore so each key is read from the OS keychain at most once per process. On macOS
+ * every keychain read can raise a password prompt, so the desktop app (which looks keys up for the
+ * provider list, every chat it opens and every model listing) must not read them repeatedly.
+ * Concurrent reads of the same key share one keychain access; failures are not cached.
+ */
+export class CachedSecretStore implements SecretStore {
+  private readonly cache = new Map<ProviderId, Promise<string | undefined>>();
+
+  constructor(private readonly inner: SecretStore) {}
+
+  get(providerId: ProviderId): Promise<string | undefined> {
+    let hit = this.cache.get(providerId);
+    if (!hit) {
+      hit = this.inner.get(providerId);
+      this.cache.set(providerId, hit);
+      hit.catch(() => this.cache.delete(providerId));
+    }
+    return hit;
+  }
+
+  async set(providerId: ProviderId, secret: string): Promise<void> {
+    await this.inner.set(providerId, secret);
+    this.cache.set(providerId, Promise.resolve(secret.trim()));
+  }
+
+  async delete(providerId: ProviderId): Promise<void> {
+    await this.inner.delete(providerId);
+    this.cache.set(providerId, Promise.resolve(undefined));
+  }
+}
+
 function keychainError(action: string, err: unknown): Error {
   const detail = err instanceof Error ? err.message : String(err);
   return new Error(
