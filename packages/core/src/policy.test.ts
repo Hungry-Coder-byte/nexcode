@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMessage } from '@nexcode/shared';
@@ -275,6 +276,33 @@ describe('context', () => {
     expect(prompt).toContain('2026-05-01');
     expect(prompt).toContain('## main');
     expect(prompt).toContain('Always use tabs.');
+  });
+
+  it('reads AGENTS.md next to NEXCODE.md and lists folder-specific AGENTS.md files', async () => {
+    await writeFile(path.join(dir, 'NEXCODE.md'), 'Use pnpm.');
+    await writeFile(path.join(dir, 'AGENTS.md'), 'Run the linter before finishing.');
+    await mkdir(path.join(dir, 'packages', 'api'), { recursive: true });
+    await writeFile(path.join(dir, 'packages', 'api', 'AGENTS.md'), 'API rules');
+    const instructions = await readProjectInstructions(dir);
+    expect(instructions).toContain('## NEXCODE.md\nUse pnpm.');
+    expect(instructions).toContain('## AGENTS.md\nRun the linter before finishing.');
+    expect(instructions?.indexOf('NEXCODE.md')).toBeLessThan(
+      instructions?.indexOf('## AGENTS.md') ?? 0,
+    );
+    expect(instructions).toContain('- packages/api/AGENTS.md');
+    // Nested files are listed for the agent to read, not inlined.
+    expect(instructions).not.toContain('API rules');
+  });
+
+  it('works with only AGENTS.md, and with no instruction files', async () => {
+    const only = await mkdtemp(path.join(os.tmpdir(), 'nexcode-agents-'));
+    try {
+      expect(await readProjectInstructions(only)).toBeUndefined();
+      await writeFile(path.join(only, 'AGENTS.md'), 'Be brief.');
+      expect(await readProjectInstructions(only)).toBe('## AGENTS.md\nBe brief.');
+    } finally {
+      await rm(only, { recursive: true, force: true });
+    }
   });
 
   it('decides when to compact and where to split', () => {

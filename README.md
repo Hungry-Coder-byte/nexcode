@@ -22,7 +22,7 @@ local `gemma4` model fixing a failing test and running `npm test`.</sub>
 - **Private by default**: API keys live in your OS keychain, code goes only to the provider you pick,
   no telemetry.
 - **Sessions & MCP**: resumable sessions shared by the CLI and desktop app, Markdown export, MCP
-  servers (stdio and streamable HTTP), and `NEXCODE.md` project instructions.
+  servers (stdio and streamable HTTP), and project instructions from `NEXCODE.md` or `AGENTS.md`.
 
 | Permission prompt                                                | Terminal panel                                              |
 | ---------------------------------------------------------------- | ----------------------------------------------------------- |

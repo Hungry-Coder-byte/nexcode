@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import type { Message, ModelInfo } from '@nexcode/shared';
 import { PROJECT_INSTRUCTIONS_FILE, messageText, truncateMiddle } from '@nexcode/shared';
 import { estimateRequestTokens } from '@nexcode/providers';
+import { runRipgrep } from './tools/fs-tools.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -25,13 +26,42 @@ export async function gitStatus(cwd: string): Promise<string | undefined> {
   }
 }
 
+/** Instruction files read from the workspace root, in order: Nexcode's own, then the shared one. */
+export const INSTRUCTION_FILES = [PROJECT_INSTRUCTIONS_FILE, 'AGENTS.md'] as const;
+const MAX_INSTRUCTIONS_CHARS = 40_000;
+const MAX_NESTED_AGENTS_FILES = 30;
+
+/**
+ * Project instructions for the system prompt: `NEXCODE.md` and `AGENTS.md` from the workspace
+ * root (each under its own heading), plus a list of `AGENTS.md` files in subfolders, which by
+ * the AGENTS.md convention apply to their own folder. About 40,000 characters in total.
+ */
 export async function readProjectInstructions(root: string): Promise<string | undefined> {
-  try {
-    const text = await readFile(path.join(root, PROJECT_INSTRUCTIONS_FILE), 'utf8');
-    return truncateMiddle(text.trim(), 40_000) || undefined;
-  } catch {
-    return undefined;
+  const parts: string[] = [];
+  for (const file of INSTRUCTION_FILES) {
+    const text = await readFile(path.join(root, file), 'utf8').catch(() => '');
+    if (text.trim()) parts.push(`## ${file}\n${text.trim()}`);
   }
+  const nested = (
+    await runRipgrep(
+      ['--files', '--hidden', '--glob', '!.git', '--glob', '**/AGENTS.md', '--path-separator', '/'],
+      root,
+      new AbortController().signal,
+    ).catch(() => ({ stdout: '' }))
+  ).stdout
+    .split('\n')
+    .map((f) => f.replace(/^\.\//, ''))
+    .filter((f) => f && f !== 'AGENTS.md')
+    .sort();
+  if (nested.length) {
+    const shown = nested.slice(0, MAX_NESTED_AGENTS_FILES);
+    const more =
+      nested.length > shown.length ? `\n- … ${String(nested.length - shown.length)} more` : '';
+    parts.push(
+      `## Folder-specific AGENTS.md files\nEach applies to files in its folder and below, taking precedence over the files above for that folder. Read the matching one with read_file before changing files there.\n${shown.map((f) => `- ${f}`).join('\n')}${more}`,
+    );
+  }
+  return truncateMiddle(parts.join('\n\n'), MAX_INSTRUCTIONS_CHARS) || undefined;
 }
 
 export interface SystemPromptInput {
@@ -72,7 +102,7 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
   if (input.gitStatus) sections.push(`# Git status (at session start)\n${input.gitStatus}`);
   if (input.instructions)
     sections.push(
-      `# Project instructions (${PROJECT_INSTRUCTIONS_FILE})\nFollow these instructions from the repository:\n\n${input.instructions}`,
+      `# Project instructions\nFollow these instructions from the repository:\n\n${input.instructions}`,
     );
   if (input.extra) sections.push(input.extra);
   return sections.join('\n\n');
