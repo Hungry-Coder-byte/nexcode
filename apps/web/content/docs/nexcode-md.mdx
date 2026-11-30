@@ -4,13 +4,21 @@
 test it, conventions to follow, things to avoid. Put it at the root of your repository and commit it
 so everyone on the team gets the same behaviour.
 
+Already have an `AGENTS.md` (the shared format many coding agents read)? Nexcode reads it too, so
+you don't need to keep two copies.
+
 ## How it’s used
 
 - Nexcode reads `NEXCODE.md` from the **workspace root** — the folder you start Nexcode in (or pass
   with `--cwd`) — when a session starts.
-- Its contents are added to the system prompt under “Project instructions”, and the agent is told
-  to follow them.
-- Very long files are shortened from the middle to about 40,000 characters; keep it focused.
+- `AGENTS.md` at the workspace root is read as well. If both exist, both are used, `NEXCODE.md`
+  first — put anything Nexcode-specific there and shared guidance in `AGENTS.md`.
+- `AGENTS.md` files in subfolders (for example `packages/api/AGENTS.md`) apply to their own folder.
+  Nexcode lists them in the system prompt and reads the matching one before changing files there.
+- Their contents are added to the system prompt under “Project instructions”, and the agent is
+  told to follow them.
+- Very long instructions are shortened from the middle to about 40,000 characters in total; keep
+  them focused.
 - Changes take effect in the next session (`/clear` starts one).
 
 Along with `NEXCODE.md`, the system prompt includes your OS and shell, the workspace path, today’s
