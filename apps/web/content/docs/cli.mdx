@@ -86,6 +86,13 @@ nexcode config get permissions
 
 See the [settings reference](/docs/settings) for every key.
 
+## Mentioning files
+
+Write `@path` in a prompt to hand the agent a file's contents, or a folder's listing, with your
+message — for example `nexcode -p "Why does @src/api/auth.ts reject expired tokens?"`. Paths are
+relative to the project; anything that isn't a file or folder in the project (an email address, a
+username) is left as plain text. In the desktop app, typing `@` opens a file picker.
+
 ## Slash commands
 
 Type these in the interactive UI:
@@ -97,6 +104,7 @@ Type these in the interactive UI:
 | `/login`       | Set or replace the API key for a provider (`/login <provider>`).                 |
 | `/clear`       | Start a new session.                                                             |
 | `/compact`     | Summarize older messages to free up context.                                     |
+| `/cost`        | Show the estimated cost and token counts of this session.                        |
 | `/resume`      | Resume a previous session in this folder.                                        |
 | `/undo`        | Undo a turn: pick one; it and every later turn are rolled back, restoring files. |
 | `/permissions` | Show the rules and change the permission mode.                                   |
