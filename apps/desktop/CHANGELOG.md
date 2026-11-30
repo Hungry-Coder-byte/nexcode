@@ -1,5 +1,11 @@
 # @nexcode/desktop
 
+## 0.1.4
+
+### Patch Changes
+
+- Desktop: updates now ask first. When a new version is out, a "Nexcode x.y.z is available" notice offers Update or Later; nothing downloads until you choose Update, and Nexcode then restarts into the new version. The same button is in Settings → About & updates.
+
 ## 0.1.3
 
 ### Patch Changes
