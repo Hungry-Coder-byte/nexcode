@@ -82,6 +82,10 @@ export interface AgentSessionOptions {
   home?: string;
   /** Skip connecting to MCP servers (e.g. for one-shot runs that do not need them). */
   skipMcp?: boolean;
+  /** Title for a new session (otherwise taken from the first message). */
+  title?: string | undefined;
+  /** For a session in its own git worktree: the project it belongs to and its branch. */
+  worktree?: Session['worktree'];
   /** Overrides the permission mode from settings for this session. */
   permissionMode?: Settings['permissions']['mode'];
   store?: SessionStore;
@@ -103,7 +107,11 @@ export interface AgentSession {
 export async function createAgentSession(opts: AgentSessionOptions): Promise<AgentSession> {
   const loaded = opts.settings
     ? { settings: opts.settings, trusted: true, ignoredProjectKeys: [] as string[] }
-    : await loadSettingsDetailed({ workspaceRoot: opts.workspaceRoot, home: opts.home });
+    : await loadSettingsDetailed({
+        workspaceRoot: opts.workspaceRoot,
+        home: opts.home,
+        trustRoot: opts.worktree?.parent,
+      });
   const settings = loaded.settings;
   const workspace = await createWorkspace(
     opts.workspaceRoot,
@@ -131,6 +139,8 @@ export async function createAgentSession(opts: AgentSessionOptions): Promise<Age
       cwd: workspace.root,
       providerId: opts.providerId,
       modelId: model.id,
+      ...(opts.worktree ? { worktree: opts.worktree } : {}),
+      ...(opts.title ? { title: opts.title } : {}),
     });
   }
 

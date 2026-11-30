@@ -111,9 +111,11 @@ export interface AppProps {
   initial?: { providerId: ProviderId; modelId: string } | undefined;
   resumeId?: string | undefined;
   mode?: PermissionMode | undefined;
+  /** Set when the session works in its own git worktree. */
+  worktree?: Session['worktree'];
 }
 
-export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
+export function App({ env, cwd, initial, resumeId, mode, worktree }: AppProps) {
   const { exit } = useApp();
   const [items, setItems] = useState<Item[]>([
     { id: nextId(), kind: 'banner', text: `Nexcode ${cliVersion()} · ${cwd}` },
@@ -182,8 +184,9 @@ export function App({ env, cwd, initial, resumeId, mode }: AppProps) {
       setLoading(true);
       try {
         const previous = sessionRef.current;
-        const settings = await loadCliSettings(env, cwd);
+        const settings = await loadCliSettings(env, cwd, worktree);
         const s = await createAgentSession({
+          worktree,
           workspaceRoot: cwd,
           dataDir: env.dataDir,
           providerId: sel.providerId,

@@ -4,6 +4,7 @@ import { Command, InvalidArgumentError } from 'commander';
 import { render } from 'ink';
 import { createElement } from 'react';
 import {
+  createWorktree,
   globalSettingsPath,
   maskSecret,
   projectSettingsPath,
@@ -13,7 +14,7 @@ import {
   updateSettingsFile,
 } from '@nexcode/core';
 import { getProvider, listProviders } from '@nexcode/providers';
-import { PermissionModeSchema, type PermissionMode } from '@nexcode/shared';
+import { PermissionModeSchema, type PermissionMode, type Session } from '@nexcode/shared';
 import { cliEnv, cliVersion, loadCliSettings, parseProviderId, resolveSelection } from './env.js';
 import { initDiagnostics } from './diagnostics.js';
 import { runOneShot } from './oneshot.js';
@@ -79,6 +80,10 @@ const program = new Command()
   .option('--mode <mode>', 'permission mode: plan, ask, auto-edit, full-auto', parseMode)
   .option('-r, --resume <sessionId>', 'resume a previous session')
   .option('-C, --cwd <dir>', 'workspace folder (defaults to the current directory)')
+  .option(
+    '-w, --worktree [name]',
+    'work in a new git worktree on its own branch (named after <name>), leaving your checkout untouched',
+  )
   .option('--json', 'with -p: print agent events as JSON lines')
   .action(
     async (opts: {
@@ -89,8 +94,28 @@ const program = new Command()
       resume?: string;
       cwd?: string;
       json?: boolean;
+      worktree?: string | boolean;
     }) => {
-      const cwd = path.resolve(opts.cwd ?? process.cwd());
+      let cwd = path.resolve(opts.cwd ?? process.cwd());
+      let worktree: Session['worktree'];
+      if (opts.resume) {
+        const meta = await new SessionStore(cliEnv().dataDir).get(opts.resume);
+        if (meta?.worktree) {
+          cwd = meta.cwd;
+          worktree = meta.worktree;
+        }
+      } else if (opts.worktree) {
+        const wt = await createWorktree(
+          cwd,
+          cliEnv().dataDir,
+          typeof opts.worktree === 'string' ? opts.worktree : (opts.print ?? 'session'),
+        );
+        process.stderr.write(
+          `Working in a worktree on ${wt.branch}: ${wt.path}\nMerge it later with: git merge ${wt.branch}\n`,
+        );
+        worktree = { parent: cwd, branch: wt.branch };
+        cwd = wt.path;
+      }
       if (opts.print !== undefined) {
         process.exitCode = await runOneShot({
           prompt: opts.print,
@@ -100,6 +125,7 @@ const program = new Command()
           mode: opts.mode,
           resume: opts.resume,
           json: opts.json,
+          worktree,
         });
         return;
       }
@@ -111,7 +137,7 @@ const program = new Command()
         return;
       }
       const env = cliEnv();
-      const settings = await loadCliSettings(env, cwd);
+      const settings = await loadCliSettings(env, cwd, worktree);
       let initial: { providerId: ReturnType<typeof parseProviderId>; modelId: string } | undefined;
       if (opts.resume) {
         const s = await new SessionStore(env.dataDir).get(opts.resume);
@@ -126,7 +152,14 @@ const program = new Command()
         createElement(
           ErrorBoundary,
           null,
-          createElement(App, { env, cwd, initial, resumeId: opts.resume, mode: opts.mode }),
+          createElement(App, {
+            env,
+            cwd,
+            initial,
+            resumeId: opts.resume,
+            mode: opts.mode,
+            worktree,
+          }),
         ),
         { exitOnCtrlC: false },
       );

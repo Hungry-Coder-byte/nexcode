@@ -1,4 +1,6 @@
+import { execFile } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import path from 'node:path';
 import {
   createAgentSession,
@@ -18,9 +20,12 @@ import {
   COMMIT_MESSAGE_INSTRUCTIONS,
   commitFiles,
   createBranch,
+  createWorktree,
   diffFor,
   gitInfo,
+  mergeBranch,
   recentSubjects,
+  removeWorktree,
 } from '@nexcode/core';
 import { getProvider } from '@nexcode/providers';
 import type { ContentPart, PermissionDecision, PermissionMode, ProviderId } from '@nexcode/shared';
@@ -28,6 +33,8 @@ import { errorMessage, newId } from '@nexcode/shared';
 import type { ChangedFile, GitState, PermissionPrompt, SessionView } from '../shared/ipc.js';
 import { logger } from './logger.js';
 import { dataDir, homeDir } from './paths.js';
+
+const execFileAsync = promisify(execFile);
 
 export interface EngineSink {
   event(sessionId: string, event: AgentEvent): void;
@@ -101,6 +108,7 @@ export class Engine {
       secrets: this.secrets,
       sessionId,
       store: this.store,
+      worktree: meta.worktree,
       requestPermission: this.requestPermission(sessionId),
     });
     const entry: LiveSession = { s, todos: [], reviewed: new Set() };
@@ -128,10 +136,18 @@ export class Engine {
     cwd: string;
     providerId: ProviderId;
     modelId: string;
+    /** Work in a new git worktree of `cwd`; the value names it (and its branch). */
+    worktree?: string | undefined;
   }): Promise<SessionView> {
     const sessionIdRef = { current: '' };
+    const wt = input.worktree
+      ? await createWorktree(input.cwd, dataDir(), input.worktree)
+      : undefined;
+    if (wt) logger.info(`created worktree ${wt.path} on ${wt.branch}`);
     const s = await createAgentSession({
-      workspaceRoot: input.cwd,
+      worktree: wt ? { parent: input.cwd, branch: wt.branch } : undefined,
+      title: input.worktree?.trim() || undefined,
+      workspaceRoot: wt?.path ?? input.cwd,
       dataDir: dataDir(),
       home: homeDir(),
       providerId: input.providerId,
@@ -221,6 +237,51 @@ export class Engine {
 
   async rename(sessionId: string, title: string) {
     return this.store.rename(sessionId, title);
+  }
+
+  /** Merges a worktree session's branch into the branch checked out in its project. */
+  async mergeWorktree(sessionId: string): Promise<{ into: string }> {
+    const meta = await this.store.get(sessionId);
+    if (!meta?.worktree) throw new Error('This session does not use a worktree.');
+    if (this.live.get(sessionId)?.s.agent.isRunning)
+      throw new Error('Wait for the agent to finish before merging.');
+    const pending = await this.worktreeChanges(meta.cwd);
+    if (pending.length)
+      throw new Error(
+        `Commit or revert the changes in the worktree first (${pending.slice(0, 5).join(', ')}${pending.length > 5 ? ', …' : ''}).`,
+      );
+    const into = await mergeBranch(meta.worktree.parent, meta.worktree.branch);
+    logger.info(`merged ${meta.worktree.branch} into ${into}`);
+    return { into };
+  }
+
+  /** Deletes a worktree session's folder (and optionally its branch), then the session. */
+  async removeWorktree(
+    sessionId: string,
+    opts: { force: boolean; deleteBranch: boolean },
+  ): Promise<void> {
+    const meta = await this.store.get(sessionId);
+    if (!meta?.worktree) throw new Error('This session does not use a worktree.');
+    const entry = this.live.get(sessionId);
+    if (entry) {
+      entry.abort?.abort();
+      await entry.s.dispose();
+      this.live.delete(sessionId);
+    }
+    await removeWorktree(meta.worktree.parent, meta.cwd, {
+      force: opts.force,
+      deleteBranch: opts.deleteBranch ? meta.worktree.branch : undefined,
+    });
+    await this.store.delete(sessionId);
+  }
+
+  /** Every uncommitted path in a worktree (relative), to warn before merging. */
+  private async worktreeChanges(root: string): Promise<string[]> {
+    const { stdout } = await execFileAsync('git', ['status', '--porcelain', '-z'], { cwd: root });
+    return stdout
+      .split('\0')
+      .filter((e) => e.length > 3)
+      .map((e) => e.slice(3));
   }
 
   async delete(sessionId: string): Promise<void> {

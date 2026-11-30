@@ -193,5 +193,7 @@ export const SessionSchema = z.object({
   updatedAt: z.iso.datetime(),
   messageCount: z.number().int().nonnegative().default(0),
   usage: UsageSchema.optional(),
+  /** Set when the session works in its own git worktree (`cwd`) of the project at `parent`. */
+  worktree: z.object({ parent: z.string().min(1), branch: z.string().min(1) }).optional(),
 });
 export type Session = z.infer<typeof SessionSchema>;

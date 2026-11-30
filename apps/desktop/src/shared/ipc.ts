@@ -138,7 +138,20 @@ export interface NexcodeApi {
   };
   sessions: {
     list(filter?: { cwd?: string; query?: string }): Promise<Session[]>;
-    create(input: { cwd: string; providerId: ProviderId; modelId: string }): Promise<SessionView>;
+    create(input: {
+      cwd: string;
+      providerId: ProviderId;
+      modelId: string;
+      /** Start in a new git worktree of `cwd`, named after this text. */
+      worktree?: string | undefined;
+    }): Promise<SessionView>;
+    /** Merges a worktree session's branch into its project's current branch. */
+    mergeWorktree(sessionId: string): Promise<{ into: string }>;
+    /** Removes a worktree session's folder (optionally its branch) and the session. */
+    removeWorktree(
+      sessionId: string,
+      opts: { force: boolean; deleteBranch: boolean },
+    ): Promise<void>;
     open(id: string): Promise<SessionView>;
     rename(id: string, title: string): Promise<Session>;
     delete(id: string): Promise<void>;

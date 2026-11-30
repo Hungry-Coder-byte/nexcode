@@ -96,6 +96,7 @@ export class SessionStore {
     providerId: ProviderId;
     modelId: string;
     title?: string;
+    worktree?: Session['worktree'];
   }): Promise<Session> {
     return this.mutex.run(async () => {
       const now = new Date().toISOString();
@@ -109,6 +110,7 @@ export class SessionStore {
         updatedAt: now,
         messageCount: 0,
         usage: { ...EMPTY_USAGE },
+        ...(input.worktree ? { worktree: input.worktree } : {}),
       };
       await mkdir(this.dir, { recursive: true });
       await writeFile(this.file(session.id), '', { flag: 'wx' });

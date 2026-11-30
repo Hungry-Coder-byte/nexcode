@@ -17,7 +17,7 @@ import {
   type LLMProvider,
   type ProviderConfig,
 } from '@nexcode/providers';
-import type { ModelInfo, ProviderId } from '@nexcode/shared';
+import type { ModelInfo, ProviderId, Session } from '@nexcode/shared';
 import { ProviderIdSchema } from '@nexcode/shared';
 
 export function cliVersion(): string {
@@ -47,8 +47,12 @@ export function cliEnv(): CliEnv {
   };
 }
 
-export function loadCliSettings(env: CliEnv, cwd: string): Promise<Settings> {
-  return loadSettings({ workspaceRoot: cwd, home: env.home });
+export function loadCliSettings(
+  env: CliEnv,
+  cwd: string,
+  worktree?: Session['worktree'],
+): Promise<Settings> {
+  return loadSettings({ workspaceRoot: cwd, home: env.home, trustRoot: worktree?.parent });
 }
 
 export function updateGlobalSettings(

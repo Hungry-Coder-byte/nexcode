@@ -173,6 +173,8 @@ export function mergeSettings(global: SettingsInput, project: SettingsInput): Se
 export interface LoadSettingsOptions {
   workspaceRoot?: string | undefined;
   home?: string | undefined;
+  /** Folder whose trust applies, when it differs from the workspace (a worktree's project). */
+  trustRoot?: string | undefined;
 }
 
 /** Project-level keys that could grant capabilities and therefore require trust. */
@@ -223,7 +225,7 @@ export async function loadSettingsDetailed(
   if (!opts.workspaceRoot)
     return { settings: mergeSettings(global, {}), trusted: false, ignoredProjectKeys: [] };
   const project = await readSettingsFile(projectSettingsPath(opts.workspaceRoot));
-  const root = path.resolve(opts.workspaceRoot);
+  const root = path.resolve(opts.trustRoot ?? opts.workspaceRoot);
   const trusted = (global.trustedProjects ?? []).map((p) => path.resolve(p)).includes(root);
   const ignoredProjectKeys = trusted ? [] : elevatedProjectKeys(project);
   return {

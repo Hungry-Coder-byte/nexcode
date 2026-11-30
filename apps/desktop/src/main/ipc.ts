@@ -255,7 +255,12 @@ export function registerIpc(deps: {
   handle(
     'sessions:create',
     z.tuple([
-      z.object({ cwd: z.string().min(1), providerId: provider, modelId: z.string().min(1) }),
+      z.object({
+        cwd: z.string().min(1),
+        providerId: provider,
+        modelId: z.string().min(1),
+        worktree: z.string().min(1).max(200).optional(),
+      }),
     ]),
     async (input) => {
       if (!(await listProjects()).some((p) => p.path === input.cwd)) await addProject(input.cwd);
@@ -263,6 +268,12 @@ export function registerIpc(deps: {
     },
   );
   handle('sessions:open', z.tuple([id]), (sid) => engine.open(sid));
+  handle('sessions:merge-worktree', z.tuple([id]), (sid) => engine.mergeWorktree(sid));
+  handle(
+    'sessions:remove-worktree',
+    z.tuple([id, z.object({ force: z.boolean(), deleteBranch: z.boolean() })]),
+    (sid, opts) => engine.removeWorktree(sid, opts),
+  );
   handle('sessions:rename', z.tuple([id, z.string().min(1).max(200)]), (sid, t) =>
     engine.rename(sid, t),
   );
