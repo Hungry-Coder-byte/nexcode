@@ -13,12 +13,14 @@ import {
   todoWriteTool,
   webFetchTool,
 } from './other-tools.js';
+import { taskTool } from './task-tool.js';
 import type { AnyTool } from './types.js';
 
 export * from './types.js';
 export * from './process-manager.js';
 export * from './fs-tools.js';
 export * from './other-tools.js';
+export * from './task-tool.js';
 
 export function builtinTools(): AnyTool[] {
   return [
@@ -33,5 +35,6 @@ export function builtinTools(): AnyTool[] {
     shellKillTool,
     webFetchTool,
     todoWriteTool,
+    taskTool,
   ];
 }

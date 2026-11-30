@@ -328,6 +328,72 @@ describe('agent loop', () => {
     expect(events.at(-1)).toEqual({ type: 'done', reason: 'error' });
   });
 
+  it('runs a research sub-agent with read-only tools and returns its report', async () => {
+    await writeFile(path.join(dir, 'a.txt'), 'secret A');
+    const isChild = (r: { system?: string | undefined }) => r.system?.includes('# Sub-agent');
+    let parentStep = 0;
+    let childStep = 0;
+    const { agent, provider } = await makeAgent((req) => {
+      if (isChild(req))
+        return childStep++ === 0
+          ? toolTurn([['r1', 'read_file', { path: 'a.txt' }]])
+          : textEvents('Report: a.txt says secret A');
+      return parentStep++ === 0
+        ? toolTurn([['t1', 'task', { description: 'Read a', prompt: 'What is in a.txt?' }]])
+        : textEvents('done');
+    });
+    const events = await run(agent, 'delegate');
+    const childReq = provider.requests.find(isChild);
+    const childTools = childReq?.tools?.map((t) => t.name) ?? [];
+    expect(childTools).toContain('read_file');
+    expect(childTools).not.toContain('write_file');
+    expect(childTools).not.toContain('task');
+    expect(childReq?.system).toContain('This is a research task');
+    const progress = events.filter((e) => e.type === 'tool_output' && e.toolCallId === 't1');
+    expect(progress.map((e) => (e.type === 'tool_output' ? e.chunk : '')).join('')).toContain(
+      'Read a.txt',
+    );
+    const result = events.find((e) => e.type === 'tool_result' && e.toolCallId === 't1');
+    expect(result?.type === 'tool_result' && result.content).toBe('Report: a.txt says secret A');
+    // The sub-agent's tokens are added to the session and recorded for cost.
+    const toolMsg = agent.messages.find((m) => m.role === 'tool');
+    expect(toolMsg?.usage?.inputTokens).toBeGreaterThan(0);
+    expect(agent.totalUsage.inputTokens).toBe(
+      agent.messages.reduce((n, m) => n + (m.usage?.inputTokens ?? 0), 0),
+    );
+  });
+
+  it('a general sub-agent edits files under the parent turn, so undo restores them', async () => {
+    const store = new SessionStore(path.join(dir, '.data'));
+    await writeFile(path.join(dir, 'b.txt'), 'before');
+    const isChild = (r: { system?: string | undefined }) => r.system?.includes('# Sub-agent');
+    let parentStep = 0;
+    let childStep = 0;
+    const { agent } = await makeAgent(
+      (req) => {
+        if (isChild(req))
+          return childStep++ === 0
+            ? toolTurn([['w1', 'write_file', { path: 'b.txt', content: 'after' }]])
+            : textEvents('Changed b.txt');
+        return parentStep++ === 0
+          ? toolTurn([
+              [
+                't1',
+                'task',
+                { description: 'Edit b', prompt: 'Set b.txt to after', mode: 'general' },
+              ],
+            ])
+          : textEvents('done');
+      },
+      { store },
+    );
+    await run(agent, 'delegate an edit');
+    expect(await readFile(path.join(dir, 'b.txt'), 'utf8')).toBe('after');
+    const undone = await agent.undo();
+    expect(undone?.restoredFiles).toEqual([path.join(dir, 'b.txt')]);
+    expect(await readFile(path.join(dir, 'b.txt'), 'utf8')).toBe('before');
+  });
+
   it('persists sessions and undoes a turn with a real file restore', async () => {
     const store = new SessionStore(path.join(dir, '.data'));
     await writeFile(path.join(dir, 'keep.txt'), 'v1');
