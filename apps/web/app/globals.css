@@ -433,10 +433,21 @@ body {
   transform: translateX(120%);
 }
 
-/* Rotating conic gradient border (CTA, terminal). */
+/* Rotating conic gradient border (recommended download). `::after` re-fills the inside. */
 .glow-border {
   position: relative;
   isolation: isolate;
+}
+.glow-border::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: calc(1rem - 1px);
+  background: #fff;
+}
+.dark .glow-border::after {
+  background: var(--color-slate-900);
 }
 .glow-border::before {
   content: '';

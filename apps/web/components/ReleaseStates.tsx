@@ -3,7 +3,7 @@ import type { ReleasesResult } from '@/lib/github';
 import { githubRepoUrl } from '@/lib/site';
 
 const box =
-  'rounded-2xl border border-slate-200 bg-slate-50 p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900/60';
+  'spotlight-card rounded-2xl border border-slate-200 bg-slate-50 p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900/60';
 
 /** Graceful states shared by the download and changelog pages. */
 export function ReleaseStateNotice({
@@ -13,7 +13,7 @@ export function ReleaseStateNotice({
 }) {
   if (result.status === 'unconfigured') {
     return (
-      <div className={box} data-testid="releases-unconfigured">
+      <div className={box} data-spotlight data-testid="releases-unconfigured">
         <h2 className="text-xl font-semibold">Releases are not configured yet</h2>
         <p className="mt-2 text-slate-600 dark:text-slate-400">
           Desktop downloads appear here once this site is connected to the GitHub repository that
@@ -32,7 +32,7 @@ export function ReleaseStateNotice({
   }
   if (result.status === 'empty') {
     return (
-      <div className={box} data-testid="releases-empty">
+      <div className={box} data-spotlight data-testid="releases-empty">
         <h2 className="text-xl font-semibold">No releases yet</h2>
         <p className="mt-2 text-slate-600 dark:text-slate-400">
           The first Nexcode release hasn’t been published yet. Watch{' '}
@@ -49,7 +49,7 @@ export function ReleaseStateNotice({
     );
   }
   return (
-    <div className={box} role="alert" data-testid="releases-error">
+    <div className={box} data-spotlight role="alert" data-testid="releases-error">
       <h2 className="text-xl font-semibold">Release information is temporarily unavailable</h2>
       <p className="mt-2 text-slate-600 dark:text-slate-400">{result.message}</p>
       <p className="mt-2 text-slate-600 dark:text-slate-400">
