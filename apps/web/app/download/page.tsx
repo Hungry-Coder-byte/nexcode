@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
 import { CopyCommand } from '@/components/CopyCommand';
-import { NeuralField } from '@/components/fx/NeuralField';
+import { PageShell, revealDelay as delay } from '@/components/fx/PageShell';
 import { DownloadPicker } from '@/components/DownloadPicker';
 import { ReleaseStateNotice } from '@/components/ReleaseStates';
 import { getReleases } from '@/lib/github';
@@ -21,33 +20,14 @@ export const metadata = pageMetadata({
   path: '/download',
 });
 
-/** Stagger delay for `data-intro` / `data-reveal`, in ms. */
-function delay(i: number, step = 80): CSSProperties {
-  return { '--reveal-delay': i * step } as CSSProperties;
-}
-
 export default async function DownloadPage() {
   const result = await getReleases();
   const featured = result.status === 'ok' ? pickFeaturedRelease(result.releases) : undefined;
   const notes = featured ? await renderMarkdown(featured.body) : '';
 
   return (
-    <div data-spotlight className="relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="hero-grid pointer-events-none absolute inset-x-0 top-0 h-[36rem]"
-      />
-      <div
-        aria-hidden="true"
-        className="aurora-a brand-gradient pointer-events-none absolute -top-56 left-[5%] h-[28rem] w-[28rem] rounded-full opacity-15 blur-3xl dark:opacity-25"
-      />
-      <div
-        aria-hidden="true"
-        className="aurora-b pointer-events-none absolute -top-40 right-[0%] h-[24rem] w-[24rem] rounded-full bg-violet-500 opacity-10 blur-3xl dark:opacity-20"
-      />
-      <NeuralField className="pointer-events-none absolute inset-x-0 top-0 h-[32rem] w-full opacity-70 [mask-image:linear-gradient(to_bottom,#000_40%,transparent)]" />
-      <div aria-hidden="true" className="hero-cursor-glow pointer-events-none absolute inset-0" />
-      <div className={`${CONTAINER} relative py-16 sm:py-20`}>
+    <PageShell strength="bold">
+      <div className={`${CONTAINER} py-16 sm:py-20`}>
         <header className="max-w-3xl">
           <h1 data-intro className="text-4xl font-bold tracking-tight sm:text-5xl">
             Download <span className="brand-gradient-text">Nexcode</span>
@@ -165,6 +145,6 @@ export default async function DownloadPage() {
           )}
         </section>
       </div>
-    </div>
+    </PageShell>
   );
 }

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { DocsSearch } from '@/components/DocsSearch';
+import { PageShell, revealDelay } from '@/components/fx/PageShell';
 import { DOC_PAGES, DOC_SECTIONS, docHref, findDoc, neighbours, type DocPage } from '@/lib/docs';
 import { pageMetadata } from '@/lib/metadata';
 import { CONTAINER, PROSE } from '@/lib/ui';
@@ -65,7 +66,7 @@ function Sidebar({ current }: { current: DocPage }) {
                   <Link
                     href={docHref(p)}
                     aria-current={active ? 'page' : undefined}
-                    className={`block rounded-md px-3 py-1.5 text-sm ${
+                    className={`docs-link block rounded-md px-3 py-1.5 text-sm ${
                       active
                         ? 'bg-indigo-50 font-medium text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200'
                         : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -91,53 +92,76 @@ export default async function DocsPage({ params }: Props) {
   const { prev, next } = neighbours(page);
 
   return (
-    <div className={`${CONTAINER} py-10 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10`}>
-      <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
-        <div className="mb-6">
-          <DocsSearch />
-        </div>
-        <details className="mb-8 rounded-lg border border-slate-200 lg:hidden dark:border-slate-800">
-          <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium">
-            Docs menu · {page.title}
-          </summary>
-          <div className="px-2 pt-2 pb-1">
+    <PageShell>
+      <div className={`${CONTAINER} py-10 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10`}>
+        <aside
+          data-intro
+          className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto"
+        >
+          <div className="mb-6">
+            <DocsSearch />
+          </div>
+          <details className="mb-8 rounded-lg border border-slate-200 lg:hidden dark:border-slate-800">
+            <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium">
+              Docs menu · {page.title}
+            </summary>
+            <div className="px-2 pt-2 pb-1">
+              <Sidebar current={page} />
+            </div>
+          </details>
+          <div className="hidden lg:block">
             <Sidebar current={page} />
           </div>
-        </details>
-        <div className="hidden lg:block">
-          <Sidebar current={page} />
+        </aside>
+        <div key={page.file} data-intro style={revealDelay(1)} className="min-w-0">
+          <article className={PROSE} data-pagefind-body>
+            <Content />
+          </article>
+          <nav
+            aria-label="Previous and next pages"
+            className="mt-12 grid gap-4 border-t border-slate-200 pt-6 sm:grid-cols-2 dark:border-slate-800"
+          >
+            {prev ? (
+              <Link
+                href={docHref(prev)}
+                data-spotlight
+                className="spotlight-card group rounded-lg border border-slate-200 bg-white p-4 hover:-translate-y-0.5 dark:border-slate-800 dark:bg-slate-900"
+              >
+                <span className="block text-xs text-slate-600 dark:text-slate-400">Previous</span>
+                <span className="font-medium">
+                  <span
+                    aria-hidden="true"
+                    className="mr-1 inline-block transition-transform group-hover:-translate-x-1"
+                  >
+                    ←
+                  </span>
+                  {prev.title}
+                </span>
+              </Link>
+            ) : (
+              <span />
+            )}
+            {next && (
+              <Link
+                href={docHref(next)}
+                data-spotlight
+                className="spotlight-card group rounded-lg border border-slate-200 bg-white p-4 text-right hover:-translate-y-0.5 dark:border-slate-800 dark:bg-slate-900"
+              >
+                <span className="block text-xs text-slate-600 dark:text-slate-400">Next</span>
+                <span className="font-medium">
+                  {next.title}
+                  <span
+                    aria-hidden="true"
+                    className="ml-1 inline-block transition-transform group-hover:translate-x-1"
+                  >
+                    →
+                  </span>
+                </span>
+              </Link>
+            )}
+          </nav>
         </div>
-      </aside>
-      <div className="min-w-0">
-        <article className={PROSE} data-pagefind-body>
-          <Content />
-        </article>
-        <nav
-          aria-label="Previous and next pages"
-          className="mt-12 grid gap-4 border-t border-slate-200 pt-6 sm:grid-cols-2 dark:border-slate-800"
-        >
-          {prev ? (
-            <Link
-              href={docHref(prev)}
-              className="rounded-lg border border-slate-200 p-4 hover:border-indigo-300 dark:border-slate-800 dark:hover:border-indigo-700"
-            >
-              <span className="block text-xs text-slate-600 dark:text-slate-400">Previous</span>
-              <span className="font-medium">{prev.title}</span>
-            </Link>
-          ) : (
-            <span />
-          )}
-          {next && (
-            <Link
-              href={docHref(next)}
-              className="rounded-lg border border-slate-200 p-4 text-right hover:border-indigo-300 dark:border-slate-800 dark:hover:border-indigo-700"
-            >
-              <span className="block text-xs text-slate-600 dark:text-slate-400">Next</span>
-              <span className="font-medium">{next.title}</span>
-            </Link>
-          )}
-        </nav>
       </div>
-    </div>
+    </PageShell>
   );
 }
