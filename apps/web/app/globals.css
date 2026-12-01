@@ -45,23 +45,454 @@ body {
 }
 
 .brand-gradient-text {
-  background-image: linear-gradient(135deg, #4f46e5 0%, #0891b2 100%);
+  background-image: linear-gradient(110deg, #4f46e5 0%, #0891b2 35%, #7c3aed 65%, #4f46e5 100%);
+  background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-.dark /* Darker stops so white text on top meets WCAG AA contrast. */
-.brand-gradient-strong {
-  background-image: linear-gradient(135deg, #4338ca 0%, #0e7490 100%);
-}
-
-.brand-gradient-text {
-  background-image: linear-gradient(135deg, #a5b4fc 0%, #67e8f9 100%);
+.dark .brand-gradient-text {
+  background-image: linear-gradient(110deg, #a5b4fc 0%, #67e8f9 35%, #c4b5fd 65%, #a5b4fc 100%);
 }
 
 /* Code blocks inside prose: the inline-code chip styling must not apply to fenced blocks. */
 .prose pre code {
   background: transparent;
   padding: 0;
+}
+
+/* ───────────────────────── Motion & interaction effects ───────────────────────── */
+
+@keyframes gradient-pan {
+  to {
+    background-position: -220% center;
+  }
+}
+@keyframes aurora-a {
+  0%,
+  100% {
+    transform: translate(-10%, -6%) scale(1);
+  }
+  50% {
+    transform: translate(12%, 8%) scale(1.15);
+  }
+}
+@keyframes aurora-b {
+  0%,
+  100% {
+    transform: translate(8%, 4%) scale(1.1);
+  }
+  50% {
+    transform: translate(-14%, -6%) scale(0.95);
+  }
+}
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes shimmer-text {
+  to {
+    background-position: -200% center;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes progress-grow {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes beam {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes border-spin {
+  to {
+    --border-angle: 360deg;
+  }
+}
+@keyframes intro-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+    filter: blur(6px);
+  }
+}
+@keyframes cta-pan {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+@keyframes fx-failsafe {
+  to {
+    opacity: 1;
+    translate: 0 0;
+    filter: none;
+  }
+}
+
+@property --border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* Scroll reveal. `.fx` is set before paint (motion allowed); `.fx-live` once React hydrates. */
+@media (prefers-reduced-motion: no-preference) {
+  .fx [data-reveal] {
+    opacity: 0;
+    translate: 0 28px;
+    filter: blur(6px);
+    transition:
+      opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
+      translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
+      filter 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition-delay: calc(var(--reveal-delay, 0) * 1ms);
+  }
+  .fx [data-reveal].is-revealed {
+    opacity: 1;
+    translate: 0 0;
+    filter: none;
+  }
+  /* If scripts never hydrate, never leave content hidden. */
+  .fx:not(.fx-live) [data-reveal] {
+    animation: fx-failsafe 0.4s 2.5s forwards;
+  }
+
+  /* Above-the-fold entrance: pure CSS so it never waits on JavaScript. */
+  [data-intro] {
+    animation: intro-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--reveal-delay, 0) * 1ms);
+  }
+
+  .brand-gradient-text {
+    animation: gradient-pan 8s linear infinite;
+  }
+  .aurora-a {
+    animation: aurora-a 18s ease-in-out infinite;
+  }
+  .aurora-b {
+    animation: aurora-b 22s ease-in-out infinite;
+  }
+  .float-slow {
+    animation: float-y 6s ease-in-out infinite;
+  }
+  .agent-caret {
+    animation: caret-blink 1s steps(1) infinite;
+  }
+  .agent-spinner {
+    animation: spin 0.8s linear infinite;
+  }
+  .agent-pop {
+    animation: pop-in 0.25s ease-out both;
+  }
+  .agent-cycle {
+    animation: fade-in 0.6s ease-out both;
+  }
+  .agent-live {
+    animation: caret-blink 1.2s ease-in-out infinite;
+  }
+  .marquee-track {
+    animation: marquee 40s linear infinite;
+  }
+  .marquee:hover .marquee-track {
+    animation-play-state: paused;
+  }
+  .beam-line {
+    animation: beam 3s linear infinite;
+  }
+  .glow-border::before {
+    animation: border-spin 6s linear infinite;
+  }
+  .cta-animated {
+    animation: cta-pan 12s ease-in-out infinite alternate;
+  }
+}
+
+/* Reading-progress bar under the header (scroll-driven; invisible where unsupported). */
+.scroll-progress {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background-image: linear-gradient(90deg, #6366f1, #06b6d4, #8b5cf6);
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-progress {
+      animation: progress-grow linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+
+/* Header gains depth once the page scrolls. */
+.site-header {
+  transition:
+    box-shadow 0.3s,
+    background-color 0.3s;
+}
+[data-scrolled] .site-header {
+  box-shadow: 0 8px 30px -12px rgb(15 23 42 / 0.18);
+}
+.dark[data-scrolled] .site-header {
+  box-shadow: 0 8px 30px -12px rgb(0 0 0 / 0.6);
+}
+
+/* Nav links: gradient underline that grows from the centre. */
+.nav-link {
+  position: relative;
+}
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.3rem;
+  height: 2px;
+  border-radius: 2px;
+  background-image: linear-gradient(90deg, #6366f1, #06b6d4);
+  transform: scaleX(0);
+  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+/* Hero backdrop: masked grid + drifting aurora blobs. */
+.hero-grid {
+  background-image:
+    linear-gradient(to right, rgb(99 102 241 / 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(99 102 241 / 0.09) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 80%);
+}
+.dark .hero-grid {
+  background-image:
+    linear-gradient(to right, rgb(129 140 248 / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(129 140 248 / 0.08) 1px, transparent 1px);
+}
+.hero-cursor-glow {
+  background: radial-gradient(
+    520px circle at var(--mx, 50%) var(--my, -200px),
+    rgb(99 102 241 / 0.12),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+[data-pointer] > .hero-cursor-glow {
+  opacity: 1;
+}
+.dark .hero-cursor-glow {
+  background: radial-gradient(
+    520px circle at var(--mx, 50%) var(--my, -200px),
+    rgb(56 189 248 / 0.12),
+    transparent 60%
+  );
+}
+.agent-glow {
+  background-image: linear-gradient(135deg, #6366f1 0%, #06b6d4 50%, #8b5cf6 100%);
+}
+.agent-scroll {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 3rem);
+}
+.agent-shimmer {
+  background-image: linear-gradient(90deg, #64748b 0%, #e2e8f0 40%, #64748b 80%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer-text 1.6s linear infinite;
+}
+.ticker-pill {
+  min-width: 17rem;
+  justify-content: center;
+}
+
+/* Cards: cursor-follow spotlight border + inner glow, and a lift on hover. */
+.spotlight-card {
+  position: relative;
+  isolation: isolate;
+  transition:
+    transform 0.25s ease-out,
+    box-shadow 0.3s,
+    border-color 0.3s;
+  will-change: transform;
+}
+.spotlight-card::before,
+.spotlight-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.spotlight-card::before {
+  padding: 1px;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    rgb(99 102 241 / 0.9),
+    rgb(6 182 212 / 0.6) 35%,
+    transparent 65%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 1;
+}
+.spotlight-card::after {
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgb(99 102 241 / 0.08),
+    transparent 55%
+  );
+  z-index: -1;
+}
+.dark .spotlight-card::after {
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgb(56 189 248 / 0.1),
+    transparent 55%
+  );
+}
+.spotlight-card[data-pointer]::before,
+.spotlight-card[data-pointer]::after {
+  opacity: 1;
+}
+.spotlight-card:hover {
+  box-shadow: 0 18px 40px -18px rgb(79 70 229 / 0.35);
+}
+.spotlight-card .icon-chip {
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.spotlight-card:hover .icon-chip {
+  transform: translateY(-2px) rotate(-6deg) scale(1.08);
+}
+
+/* Primary buttons: light sweep + glow. */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.btn-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.35) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.7s ease;
+}
+.btn-shine:hover::after {
+  transform: translateX(120%);
+}
+
+/* Rotating conic gradient border (CTA, terminal). */
+.glow-border {
+  position: relative;
+  isolation: isolate;
+}
+.glow-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from var(--border-angle), #6366f1, #06b6d4, #8b5cf6, #ec4899, #6366f1);
+}
+
+.cta-animated {
+  background-image: linear-gradient(120deg, #4338ca 0%, #0e7490 35%, #5b21b6 70%, #4338ca 100%);
+  background-size: 250% 250%;
+  background-repeat: no-repeat;
+}
+.cta-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%);
+}
+
+/* Provider marquee. */
+.marquee {
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+/* Animated beam connecting the "how it works" steps. */
+.beam-line {
+  background-image: linear-gradient(
+    90deg,
+    rgb(99 102 241 / 0.15) 0%,
+    #6366f1 25%,
+    #06b6d4 50%,
+    rgb(6 182 212 / 0.15) 75%,
+    rgb(99 102 241 / 0.15) 100%
+  );
+  background-size: 200% 100%;
+}
+
+/* FAQ: smooth open/close where the browser supports animating to `auto`. */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .faq-item {
+      interpolate-size: allow-keywords;
+    }
+    .faq-item::details-content {
+      height: 0;
+      overflow: clip;
+      transition:
+        height 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+        content-visibility 0.35s allow-discrete;
+    }
+    .faq-item[open]::details-content {
+      height: auto;
+    }
+  }
 }
