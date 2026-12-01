@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   detectPlatform,
   pickInstaller,
@@ -91,7 +91,7 @@ export function DownloadPicker({
   return (
     <div>
       <div
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900"
+        className="glow-border rounded-2xl border border-transparent p-6 shadow-xl shadow-indigo-500/10 sm:p-8"
         aria-live="polite"
       >
         {recommended ? (
@@ -107,7 +107,7 @@ export function DownloadPicker({
             </h2>
             <a
               href={recommended.url}
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="btn-shine mt-5 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-xl hover:shadow-indigo-500/40"
             >
               Download Nexcode {version}
               <span className="font-normal text-indigo-100">({formatBytes(recommended.size)})</span>
@@ -144,11 +144,14 @@ export function DownloadPicker({
       </div>
 
       <div className="mt-10 grid gap-6 md:grid-cols-3">
-        {groups.map((g) => (
+        {groups.map((g, gi) => (
           <section
             key={g.os}
             aria-labelledby={`os-${g.os}`}
-            className="rounded-xl border border-slate-200 p-5 dark:border-slate-800"
+            data-reveal
+            data-spotlight
+            style={{ '--reveal-delay': gi * 100 } as CSSProperties}
+            className="spotlight-card rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
           >
             <h3 id={`os-${g.os}`} className="text-lg font-semibold">
               {OS_LABEL[g.os]}
@@ -163,7 +166,7 @@ export function DownloadPicker({
                       data-os={i.os}
                       data-arch={i.arch}
                       data-recommended={isRec ? 'true' : undefined}
-                      className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm transition ${
+                      className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm transition hover:-translate-y-0.5 hover:shadow-md hover:shadow-indigo-500/10 ${
                         isRec
                           ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500 dark:bg-indigo-950/50'
                           : 'border-slate-200 hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-indigo-700 dark:hover:bg-slate-900'

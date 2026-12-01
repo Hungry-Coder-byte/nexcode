@@ -1,6 +1,10 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { providerSummaries, type ProviderSummary } from '@nexcode/providers';
 import { CopyCommand } from '@/components/CopyCommand';
+import { AgentDemo } from '@/components/fx/AgentDemo';
+import { ModelTicker } from '@/components/fx/ModelTicker';
+import { NeuralField } from '@/components/fx/NeuralField';
 import { Icon, type IconName } from '@/components/Icons';
 import { pageMetadata } from '@/lib/metadata';
 import { loadScreenshots } from '@/lib/screenshots';
@@ -81,6 +85,34 @@ const PRIVACY: { icon: IconName; title: string; body: string }[] = [
   },
 ];
 
+const STEPS: { icon: IconName; title: string; body: string }[] = [
+  {
+    icon: 'layers',
+    title: 'Pick any model',
+    body: 'Anthropic, OpenAI, Gemini, Ollama or any OpenAI-compatible server. Switch mid-session.',
+  },
+  {
+    icon: 'terminal',
+    title: 'Describe the task',
+    body: 'The agent reads, searches and maps your code, then plans the change.',
+  },
+  {
+    icon: 'shield',
+    title: 'Approve what runs',
+    body: 'Review each diff and command — or loosen the rules once you trust it.',
+  },
+  {
+    icon: 'undo',
+    title: 'Verify, or undo',
+    body: 'It runs your tests to check its work. Not happy? /undo rolls the turn back.',
+  },
+];
+
+/** Stagger delay for `data-reveal` children, in ms. */
+function delay(i: number, step = 80): CSSProperties {
+  return { '--reveal-delay': i * step } as CSSProperties;
+}
+
 const FAQ: { q: string; a: string }[] = [
   {
     q: 'Do I need a Nexcode account?',
@@ -112,11 +144,14 @@ const FAQ: { q: string; a: string }[] = [
   },
 ];
 
-function ProviderCard({ p }: { p: ProviderSummary }) {
+function ProviderCard({ p, index }: { p: ProviderSummary; index: number }) {
   const soon = p.status === 'coming_soon';
   return (
     <li
-      className={`flex flex-col rounded-xl border p-5 ${
+      data-reveal
+      data-spotlight
+      style={delay(index, 60)}
+      className={`spotlight-card flex flex-col rounded-xl border p-5 ${
         soon
           ? 'border-dashed border-slate-300 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-900/40'
           : 'border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900'
@@ -166,23 +201,48 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="relative overflow-hidden border-b border-slate-200 dark:border-slate-800">
+      <section
+        data-spotlight
+        className="relative overflow-hidden border-b border-slate-200 dark:border-slate-800"
+      >
+        <div aria-hidden="true" className="hero-grid pointer-events-none absolute inset-0" />
         <div
           aria-hidden="true"
-          className="brand-gradient pointer-events-none absolute -top-40 left-1/2 h-[28rem] w-[56rem] -translate-x-1/2 rounded-full opacity-15 blur-3xl dark:opacity-25"
+          className="aurora-a brand-gradient pointer-events-none absolute -top-48 left-[10%] h-[30rem] w-[30rem] rounded-full opacity-20 blur-3xl dark:opacity-25"
         />
-        <div className={`${CONTAINER} relative py-20 sm:py-28`}>
+        <div
+          aria-hidden="true"
+          className="aurora-b pointer-events-none absolute -top-32 right-[5%] h-[26rem] w-[26rem] rounded-full bg-violet-500 opacity-15 blur-3xl dark:opacity-20"
+        />
+        <NeuralField className="pointer-events-none absolute inset-x-0 top-0 h-[44rem] w-full opacity-80 [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]" />
+        <div aria-hidden="true" className="hero-cursor-glow pointer-events-none absolute inset-0" />
+        <div className={`${CONTAINER} relative pt-16 pb-20 sm:pt-24 sm:pb-28`}>
           <div className="mx-auto max-w-3xl text-center">
-            <h1 className="text-4xl font-bold tracking-tight text-balance sm:text-6xl">
+            <div data-intro>
+              <ModelTicker names={[...available.map((p) => p.displayName), 'LM Studio', 'vLLM']} />
+            </div>
+            <h1
+              data-intro
+              style={delay(1)}
+              className="mt-6 text-4xl font-bold tracking-tight text-balance sm:text-6xl"
+            >
               The AI coding agent for <span className="brand-gradient-text">every model</span> you
               use
             </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-slate-600 dark:text-slate-300">
+            <p
+              data-intro
+              style={delay(2)}
+              className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-slate-600 dark:text-slate-300"
+            >
               Nexcode reads and edits your code, runs commands and verifies its work — with
               Anthropic, OpenAI, Google Gemini, a local Ollama or any OpenAI-compatible server. On
               your desktop or in your terminal.
             </p>
-            <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div
+              data-intro
+              style={delay(3)}
+              className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row"
+            >
               <Link href="/download" className={BUTTON_PRIMARY}>
                 <Icon name="download" />
                 Download Nexcode
@@ -191,19 +251,91 @@ export default async function HomePage() {
                 Read the quickstart
               </Link>
             </div>
-            <div className="mx-auto mt-8 max-w-sm">
+            <div data-intro style={delay(4)} className="mx-auto mt-8 max-w-sm">
               <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
                 Or install the CLI (Node.js 22.12+):
               </p>
               <CopyCommand command={CLI_INSTALL_COMMAND} />
             </div>
           </div>
+          <div data-intro style={delay(5)} className="mt-16 sm:mt-20">
+            <AgentDemo />
+          </div>
         </div>
       </section>
 
-      <section id="features" aria-labelledby="features-title" className="scroll-mt-16 py-20">
+      <section
+        aria-label="Supported providers at a glance"
+        className="border-b border-slate-200 py-8 dark:border-slate-800"
+      >
         <div className={CONTAINER}>
-          <div className="max-w-2xl">
+          <p className="text-center text-xs font-semibold tracking-[0.2em] text-slate-600 uppercase dark:text-slate-400">
+            One agent · every provider
+          </p>
+          <div className="marquee mt-5 overflow-hidden">
+            <ul className="marquee-track flex w-max gap-3">
+              {[...providers, ...providers].map((p, i) => (
+                <li
+                  key={`${p.id}-${String(i)}`}
+                  aria-hidden={i >= providers.length ? true : undefined}
+                  className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium whitespace-nowrap text-slate-700 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      p.status === 'available' ? 'bg-emerald-500' : 'bg-slate-400'
+                    }`}
+                  />
+                  {p.displayName}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="how-title" className="relative py-20">
+        <div className={CONTAINER}>
+          <div data-reveal className="mx-auto max-w-2xl text-center">
+            <h2 id="how-title" className="text-3xl font-bold tracking-tight">
+              From prompt to <span className="brand-gradient-text">verified change</span>
+            </h2>
+            <p className="mt-4 text-slate-600 dark:text-slate-400">
+              An agent loop you stay in control of — every step visible, every change reversible.
+            </p>
+          </div>
+          <div className="relative mt-14">
+            <div
+              aria-hidden="true"
+              className="beam-line absolute top-7 right-[12.5%] left-[12.5%] hidden h-0.5 rounded-full lg:block"
+            />
+            <ol className="relative grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+              {STEPS.map((step, i) => (
+                <li key={step.title} data-reveal style={delay(i, 120)} className="text-center">
+                  <span className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-indigo-200 bg-white text-indigo-700 shadow-lg shadow-indigo-500/10 dark:border-indigo-500/30 dark:bg-slate-900 dark:text-indigo-300">
+                    <Icon name={step.icon} />
+                    <span className="brand-gradient absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white shadow">
+                      {i + 1}
+                    </span>
+                  </span>
+                  <h3 className="mt-5 font-semibold">{step.title}</h3>
+                  <p className="mx-auto mt-2 max-w-60 text-sm text-slate-600 dark:text-slate-400">
+                    {step.body}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="features"
+        aria-labelledby="features-title"
+        className="scroll-mt-16 border-t border-slate-200 py-20 dark:border-slate-800"
+      >
+        <div className={CONTAINER}>
+          <div data-reveal className="max-w-2xl">
             <h2 id="features-title" className="text-3xl font-bold tracking-tight">
               Built for real work on real codebases
             </h2>
@@ -213,12 +345,16 @@ export default async function HomePage() {
             </p>
           </div>
           <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => (
+            {FEATURES.map((f, i) => (
               <li
                 key={f.title}
-                className="relative rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
+                data-reveal
+                data-spotlight
+                data-tilt
+                style={delay(i % 3)}
+                className="spotlight-card rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
               >
-                <span className="brand-gradient inline-flex h-10 w-10 items-center justify-center rounded-lg text-white">
+                <span className="icon-chip brand-gradient inline-flex h-10 w-10 items-center justify-center rounded-lg text-white">
                   <Icon name={f.icon} />
                 </span>
                 <h3 className="mt-4 font-semibold">
@@ -240,12 +376,12 @@ export default async function HomePage() {
           className="border-t border-slate-200 bg-slate-50 py-20 dark:border-slate-800 dark:bg-slate-900/40"
         >
           <div className={CONTAINER}>
-            <h2 id="screenshots-title" className="text-3xl font-bold tracking-tight">
+            <h2 id="screenshots-title" data-reveal className="text-3xl font-bold tracking-tight">
               See it in action
             </h2>
             <ul className="mt-10 grid gap-8 lg:grid-cols-2">
               {screenshots.map((s, i) => (
-                <li key={s.src}>
+                <li key={s.src} data-reveal style={delay(i, 120)}>
                   <figure>
                     {/* Real screenshots captured from the desktop app; dimensions read from the PNG. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -256,7 +392,9 @@ export default async function HomePage() {
                       height={s.height}
                       loading={i < 2 ? 'eager' : 'lazy'}
                       decoding="async"
-                      className="h-auto w-full rounded-xl border border-slate-200 shadow-lg dark:border-slate-800"
+                      data-spotlight
+                      data-tilt
+                      className="h-auto w-full rounded-xl border border-slate-200 shadow-lg transition-[transform,box-shadow] duration-300 ease-out hover:shadow-2xl hover:shadow-indigo-500/20 dark:border-slate-800"
                     />
                     <figcaption className="mt-3 text-sm text-slate-600 dark:text-slate-400">
                       {s.alt}
@@ -275,7 +413,7 @@ export default async function HomePage() {
         className="scroll-mt-16 border-t border-slate-200 py-20 dark:border-slate-800"
       >
         <div className={CONTAINER}>
-          <div className="max-w-2xl">
+          <div data-reveal className="max-w-2xl">
             <h2 id="providers-title" className="text-3xl font-bold tracking-tight">
               Supported providers
             </h2>
@@ -285,16 +423,16 @@ export default async function HomePage() {
             </p>
           </div>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {available.map((p) => (
-              <ProviderCard key={p.id} p={p} />
+            {available.map((p, i) => (
+              <ProviderCard key={p.id} p={p} index={i} />
             ))}
           </ul>
           {comingSoon.length > 0 && (
             <>
               <h3 className="mt-12 text-lg font-semibold">Coming soon</h3>
               <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {comingSoon.map((p) => (
-                  <ProviderCard key={p.id} p={p} />
+                {comingSoon.map((p, i) => (
+                  <ProviderCard key={p.id} p={p} index={i} />
                 ))}
               </ul>
             </>
@@ -316,7 +454,7 @@ export default async function HomePage() {
         className="scroll-mt-16 border-t border-slate-200 bg-slate-50 py-20 dark:border-slate-800 dark:bg-slate-900/40"
       >
         <div className={CONTAINER}>
-          <div className="max-w-2xl">
+          <div data-reveal className="max-w-2xl">
             <h2 id="privacy-title" className="text-3xl font-bold tracking-tight">
               Private by design
             </h2>
@@ -325,9 +463,15 @@ export default async function HomePage() {
             </p>
           </div>
           <ul className="mt-10 grid gap-6 sm:grid-cols-2">
-            {PRIVACY.map((p) => (
-              <li key={p.title} className="flex gap-4">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">
+            {PRIVACY.map((p, i) => (
+              <li
+                key={p.title}
+                data-reveal
+                data-spotlight
+                style={delay(i % 2)}
+                className="spotlight-card flex gap-4 rounded-xl border border-transparent p-4 sm:-mx-4"
+              >
+                <span className="icon-chip inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">
                   <Icon name={p.icon} />
                 </span>
                 <div>
@@ -354,17 +498,20 @@ export default async function HomePage() {
         className="scroll-mt-16 border-t border-slate-200 py-20 dark:border-slate-800"
       >
         <div className={`${CONTAINER} max-w-3xl`}>
-          <h2 id="faq-title" className="text-3xl font-bold tracking-tight">
+          <h2 id="faq-title" data-reveal className="text-3xl font-bold tracking-tight">
             Frequently asked questions
           </h2>
-          <div className="mt-8 divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+          <div
+            data-reveal
+            className="mt-8 divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800"
+          >
             {FAQ.map((f) => (
-              <details key={f.q} className="group py-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-md font-medium [&::-webkit-details-marker]:hidden">
+              <details key={f.q} className="faq-item group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-md font-medium transition-colors hover:text-indigo-700 dark:hover:text-indigo-300 [&::-webkit-details-marker]:hidden">
                   {f.q}
                   <span
                     aria-hidden="true"
-                    className="text-slate-500 transition group-open:rotate-45 dark:text-slate-400"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition duration-300 group-open:rotate-45 group-open:border-indigo-300 group-open:text-indigo-600 dark:border-slate-700 dark:text-slate-400 dark:group-open:border-indigo-600 dark:group-open:text-indigo-300"
                   >
                     +
                   </span>
@@ -377,27 +524,41 @@ export default async function HomePage() {
       </section>
 
       <section aria-labelledby="cta-title" className="px-4 pb-20 sm:px-6 lg:px-8">
-        <div className="brand-gradient-strong mx-auto max-w-6xl rounded-2xl px-6 py-14 text-center text-white sm:px-12">
-          <h2 id="cta-title" className="text-3xl font-bold tracking-tight text-balance">
-            Bring your own model. Keep your code yours.
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl text-white">
-            Download the desktop app or install the CLI and start your first session in minutes.
-          </p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link
-              href="/download"
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
-            >
-              <Icon name="download" />
-              Download
-            </Link>
-            <Link
-              href="/docs/install"
-              className="inline-flex items-center rounded-lg border border-white/70 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
-            >
-              Installation guide
-            </Link>
+        <div
+          data-reveal
+          className="cta-animated brand-gradient-strong relative mx-auto max-w-6xl overflow-hidden rounded-2xl px-6 py-14 text-center text-white shadow-2xl shadow-indigo-900/20 sm:px-12 sm:py-20"
+        >
+          <div aria-hidden="true" className="cta-grid pointer-events-none absolute inset-0" />
+          <div
+            aria-hidden="true"
+            className="aurora-a pointer-events-none absolute -top-24 -left-16 h-72 w-72 rounded-full bg-cyan-400/30 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="aurora-b pointer-events-none absolute -right-16 -bottom-24 h-72 w-72 rounded-full bg-fuchsia-500/25 blur-3xl"
+          />
+          <div className="relative">
+            <h2 id="cta-title" className="text-3xl font-bold tracking-tight text-balance">
+              Bring your own model. Keep your code yours.
+            </h2>
+            <p className="mx-auto mt-4 max-w-xl text-white">
+              Download the desktop app or install the CLI and start your first session in minutes.
+            </p>
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Link
+                href="/download"
+                className="btn-shine inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-indigo-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-indigo-50"
+              >
+                <Icon name="download" />
+                Download
+              </Link>
+              <Link
+                href="/docs/install"
+                className="inline-flex items-center rounded-lg border border-white/70 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/10"
+              >
+                Installation guide
+              </Link>
+            </div>
           </div>
         </div>
       </section>

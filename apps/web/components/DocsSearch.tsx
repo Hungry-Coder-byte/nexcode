@@ -101,7 +101,7 @@ export function DocsSearch() {
           ensureLoaded();
           setQuery(e.target.value);
         }}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
+        className="docs-search w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
       />
       <div aria-live="polite" className="text-sm">
         {state === 'unavailable' && query.trim() && (

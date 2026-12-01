@@ -17,15 +17,15 @@ const linkClass =
 export function SiteHeader() {
   const repo = githubRepo();
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur dark:border-slate-800/80 dark:bg-slate-950/85">
+    <header className="site-header sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur dark:border-slate-800/80 dark:bg-slate-950/85">
       <div className={`${CONTAINER} flex h-16 items-center justify-between gap-4`}>
-        <Link href="/" className="flex items-center gap-2.5 rounded-md font-semibold">
-          <LogoIcon className="h-8 w-8" />
+        <Link href="/" className="group flex items-center gap-2.5 rounded-md font-semibold">
+          <LogoIcon className="h-8 w-8 transition-transform duration-500 group-hover:rotate-[-8deg] group-hover:scale-110" />
           <span className="text-lg tracking-tight">Nexcode</span>
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className={linkClass}>
+            <Link key={n.href} href={n.href} className={`nav-link ${linkClass}`}>
               {n.label}
             </Link>
           ))}
@@ -39,7 +39,7 @@ export function SiteHeader() {
           <ThemeToggle />
           <Link
             href="/download"
-            className="ml-1 hidden rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 sm:inline-flex"
+            className="btn-shine ml-1 hidden rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-500/30 transition hover:bg-indigo-700 hover:shadow-md hover:shadow-indigo-500/40 sm:inline-flex"
           >
             Download
           </Link>
@@ -76,6 +76,7 @@ export function SiteHeader() {
           </details>
         </div>
       </div>
+      <div aria-hidden="true" className="scroll-progress absolute inset-x-0 -bottom-px h-0.5" />
     </header>
   );
 }
