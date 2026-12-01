@@ -66,7 +66,12 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
-    resolve: { alias: { '@': resolve(__dirname, 'src/renderer/src') } },
+    // Workspace packages resolve to their TypeScript source here too, so the renderer build
+    // doesn't depend on their dist/ having been built first (the release jobs don't build them).
+    resolve: {
+      alias: { '@': resolve(__dirname, 'src/renderer/src') },
+      conditions: ['nexcode-source', 'browser', 'import', 'module', 'default'],
+    },
     plugins: [react(), tailwindcss(), cspMeta()],
     build: {
       rollupOptions: { input: { index: resolve(__dirname, 'src/renderer/index.html') } },
