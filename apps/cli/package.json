@@ -1,7 +1,7 @@
 {
   "name": "nexcode",
-  "version": "0.1.6",
-  "description": "Nexcode \u2014 a multi-provider AI coding agent for your terminal",
+  "version": "0.2.0",
+  "description": "Nexcode — a multi-provider AI coding agent for your terminal",
   "license": "MIT",
   "homepage": "https://github.com/Hungry-Coder-byte/nexcode#readme",
   "repository": {

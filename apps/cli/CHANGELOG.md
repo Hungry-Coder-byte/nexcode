@@ -1,5 +1,24 @@
 # nexcode
 
+## 0.2.0
+
+### Minor Changes
+
+- Nexcode 0.2.0 adds twelve features to the desktop app and CLI:
+
+  - **@-mentions**: type `@path` to attach a file's contents or a folder's listing; the desktop app has a file picker.
+  - **Plan mode**: a read-only mode where the agent investigates and proposes a plan; implement it with one click.
+  - **Cost per session**: estimated cost next to the send button, per response and across sessions in Usage, `/cost` in the CLI; prices can be overridden in settings.
+  - **Commit from Nexcode**: a Commit button in the Diff panel (and `/commit`) commits only the files the session changed, with a drafted message and an optional new branch.
+  - **AGENTS.md**: project instructions are read from `AGENTS.md` as well as `NEXCODE.md`.
+  - **Checks after edits**: the project's type checker and linters run on edited files and problems go back to the agent.
+  - **Sub-agents**: the agent can delegate research or focused changes to sub-agents with their own context.
+  - **Worktrees**: start a session in its own git worktree and branch, then merge it back.
+  - **Code map**: a ranked outline of the codebase helps the agent find its way in large projects.
+  - **Hooks**: run your own commands before or after tools, when you send a message and when the agent finishes.
+  - **Custom slash commands**: Markdown prompts in `.nexcode/commands/` become `/commands`.
+  - **Browser tool**: the agent can open your dev server in a headless Chrome/Edge, click around and see console errors.
+
 ## 0.1.6
 
 ### Patch Changes
