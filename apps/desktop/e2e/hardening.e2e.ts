@@ -371,3 +371,119 @@ test('custom slash commands: pick /review from the picker and send it', async ()
   await expect(page.getByLabel('Attached files').last()).toContainText('command /review');
   await expect(page.getByText('/review src/app.ts')).toBeVisible();
 });
+
+test('a turn shows previews of its files, and previewed pages are isolated', async () => {
+  const s = await seed(0);
+  const dir = project ?? '';
+  const outside = path.join(s.userData, 'secret.png');
+  await writeFile(outside, 'secret');
+  await mkdir(path.join(dir, 'site'));
+  await writeFile(path.join(dir, '.env'), 'KEY=1');
+  await writeFile(path.join(dir, 'data.json'), '{"a":1}');
+  await writeFile(path.join(dir, 'site', 'style.css'), 'body{background:#123456;color:#fff}');
+  await writeFile(
+    path.join(dir, 'site', 'logo.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect width="200" height="120" rx="20" fill="#e11d48"/></svg>',
+  );
+  await writeFile(
+    path.join(dir, 'site', 'index.html'),
+    `<!doctype html><link rel="stylesheet" href="style.css"><h1>My portfolio</h1><img src="logo.svg">
+    <p id="out">pending</p><a id="nav" href="https://example.com/">leave</a>
+    <script>
+    const r = {}; const tries = [];
+    r.bridge = typeof window.nexcode; r.node = typeof require;
+    try { void parent.document.title; r.parent = 'readable'; } catch { r.parent = 'blocked'; }
+    try { localStorage.x = 1; r.storage = 'ok'; } catch { r.storage = 'blocked'; }
+    r.popup = window.open('https://example.com') ? 'opened' : 'blocked';
+    for (const [k, u] of [['env', '/.env'], ['data', '/data.json'], ['net', 'https://example.com/']])
+      tries.push(fetch(u).then(() => (r[k] = 'ok'), () => (r[k] = 'blocked')));
+    Promise.all(tries).then(() => (document.getElementById('out').textContent = JSON.stringify(r)));
+    </script>`,
+  );
+  await writeFile(path.join(dir, 'README.md'), '# Portfolio\n\nOpen the page.');
+  const now = Date.now();
+  const call = (id: string, p: string) => ({
+    type: 'tool_call',
+    id,
+    name: 'write_file',
+    input: { path: p, content: '' },
+  });
+  const lines = [
+    { id: 'msg_u', role: 'user', content: [{ type: 'text', text: 'Build me a portfolio page' }] },
+    {
+      id: 'msg_a',
+      role: 'assistant',
+      content: [
+        call('c1', 'site/index.html'),
+        call('c2', 'site/style.css'),
+        call('c3', 'README.md'),
+        call('c4', outside),
+        call('c5', 'gone.html'),
+      ],
+    },
+    {
+      id: 'msg_b',
+      role: 'assistant',
+      content: [
+        { type: 'text', text: 'Done. Open `site/index.html`; the logo is `site/logo.svg`.' },
+      ],
+    },
+  ].map((m) =>
+    JSON.stringify({
+      type: 'message',
+      message: { ...m, createdAt: new Date(now).toISOString() },
+    }),
+  );
+  await writeFile(
+    path.join(s.home, '.nexcode', 'sessions', `${s.sessionId}.jsonl`),
+    lines.join('\n') + '\n',
+  );
+  ctx = await launchSeeded(0, s);
+  const { page } = ctx;
+  await page.getByText('Long session').first().click();
+  const files = page.getByRole('region', { name: 'Files from this response' });
+  await expect(files.getByRole('button')).toHaveCount(4);
+  const card = files.getByRole('button', { name: 'Preview site/index.html' });
+  await expect(card.locator('img')).toHaveAttribute('src', /^data:image/, { timeout: 20_000 });
+  await expect(
+    files.getByRole('button', { name: 'Preview site/logo.svg' }).locator('img'),
+  ).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(400);
+    expect(await axe(page), scheme).toEqual([]);
+    if (process.env.PREVIEW_SHOTS)
+      await page.screenshot({ path: path.join(process.env.PREVIEW_SHOTS, `cards-${scheme}.png`) });
+  }
+
+  await card.click();
+  const dialog = page.getByRole('dialog');
+  const frame = dialog.frameLocator('iframe');
+  await expect(frame.getByRole('heading', { name: 'My portfolio' })).toBeVisible();
+  // The project's own stylesheet loads.
+  await expect(frame.locator('body')).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+  await expect(frame.locator('#out')).toContainText('{');
+  expect(JSON.parse((await frame.locator('#out').textContent()) ?? '{}')).toEqual({
+    bridge: 'undefined',
+    node: 'undefined',
+    parent: 'blocked',
+    storage: 'blocked',
+    popup: 'blocked',
+    env: 'blocked',
+    data: 'blocked',
+    net: 'blocked',
+  });
+  if (process.env.PREVIEW_SHOTS)
+    await page.screenshot({ path: path.join(process.env.PREVIEW_SHOTS, 'dialog-dark.png') });
+  await frame.locator('#nav').click();
+  await page.waitForTimeout(500);
+  expect(page.frames().some((f) => f.url().includes('example.com'))).toBe(false);
+  expect(page.url()).toMatch(/^file:/);
+  expect(ctx.app.windows()).toHaveLength(1);
+  await dialog.getByRole('button', { name: 'Code' }).click();
+  await expect(dialog.getByText('<!doctype html>')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await files.getByRole('button', { name: 'Preview README.md' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+});

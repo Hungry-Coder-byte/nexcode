@@ -37,6 +37,7 @@ test('first run shows onboarding with providers and coming-soon entries', async 
     'files',
     'git',
     'mcp',
+    'preview',
     'projects',
     'providers',
     'sessions',

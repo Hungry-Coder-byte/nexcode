@@ -10,6 +10,7 @@ import type { Plugin } from 'vite';
  */
 const PROD_CSP = [
   "default-src 'self'",
+  'frame-src nexcode-preview:', // live previews, always sandboxed (see src/main/preview-policy.ts)
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",

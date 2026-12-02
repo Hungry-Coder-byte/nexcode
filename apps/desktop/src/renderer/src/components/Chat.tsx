@@ -16,7 +16,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { ToolDisplay } from '@nexcode/core';
 import type {
@@ -42,6 +42,8 @@ import {
 import { cn, formatTokens } from '@/lib/utils';
 import { useSessionCost } from '@/lib/cost';
 import { Markdown } from './Markdown';
+import { turnFiles } from '../../../shared/preview';
+import { TurnPreviews } from './TurnPreviews';
 import { useCommandPicker } from './CommandPicker';
 import { useMentionPicker } from './MentionPicker';
 import { SidebarToggle } from './Sidebar';
@@ -709,13 +711,34 @@ export function Chat({ s }: { s: SessionState }) {
   const session = useStore((st) => st.sessions.find((x) => x.id === s.id));
   const rightPanel = useStore((st) => st.rightPanel);
   const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const turnIds = useMemo(() => new Set(s.turns.map((t) => t.turnId)), [s.turns]);
+  // Shown once a turn is finished; while one runs, the earlier turns keep theirs.
+  const files = useMemo(() => {
+    const isTurnStart = (m: Message): boolean =>
+      m.role === 'user' && !m.content.some((p) => p.type === 'tool_result');
+    const finished = s.running
+      ? s.messages.slice(0, Math.max(0, s.messages.findLastIndex(isTurnStart)))
+      : s.messages;
+    return turnFiles(finished, (id) => s.results[id]?.isError ?? false);
+  }, [s.messages, s.results, s.running]);
 
   useEffect(() => {
     const el = scroller.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [s.messages.length, s.liveText, s.liveTools.length, s.toolOutput]);
+
+  // Preview cards load after their message; stay at the bottom when they do.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !content.current) return;
+    const obs = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight;
+    });
+    obs.observe(content.current);
+    return () => obs.disconnect();
+  }, []);
 
   return (
     <main className="flex min-w-0 flex-1 flex-col" aria-label="Chat">
@@ -756,7 +779,7 @@ export function Chat({ s }: { s: SessionState }) {
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        <div className="mx-auto max-w-3xl px-5 py-4" aria-live="polite">
+        <div ref={content} className="mx-auto max-w-3xl px-5 py-4" aria-live="polite">
           {s.messages.length === 0 && !s.running && (
             <div className="py-16 text-center text-sm text-[var(--fg-muted)]">
               <p className="text-base font-medium text-[var(--fg)]">What should we build?</p>
@@ -765,9 +788,15 @@ export function Chat({ s }: { s: SessionState }) {
               </p>
             </div>
           )}
-          {s.messages.map((m) => (
-            <MessageRow key={m.id} m={m} s={s} canUndo={!s.running && turnIds.has(m.id)} />
-          ))}
+          {s.messages.map((m) => {
+            const turn = files.get(m.id);
+            return (
+              <Fragment key={m.id}>
+                <MessageRow m={m} s={s} canUndo={!s.running && turnIds.has(m.id)} />
+                {turn && <TurnPreviews cwd={s.cwd} turn={turn} version={s.fileVersion} />}
+              </Fragment>
+            );
+          })}
           <PlanActions s={s} />
           {s.running && (
             <div className="py-1.5">

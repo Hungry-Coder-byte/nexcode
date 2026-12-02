@@ -7,6 +7,8 @@ import { Engine } from './engine.js';
 import { registerIpc } from './ipc.js';
 import { initLogging, logger } from './logger.js';
 import { applyPathOverrides } from './paths.js';
+import { Previews, registerPreviewScheme } from './preview.js';
+import { PREVIEW_SCHEME } from './preview-policy.js';
 import { Terminals } from './terminal.js';
 import { Updater } from './updater.js';
 
@@ -15,6 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 applyPathOverrides();
 initLogging();
 app.setAppUserModelId(APP_ID);
+registerPreviewScheme();
 
 let mainWindow: BrowserWindow | undefined;
 const send = (channel: string, ...args: unknown[]): void => {
@@ -33,6 +36,7 @@ const terminals = new Terminals(
   (id, data) => send(EVENTS.terminalData, id, data),
   (id, code) => send(EVENTS.terminalExit, id, code),
 );
+const previews = new Previews();
 const updater = new Updater((s) => send(EVENTS.updateStatus, s));
 
 const isDev = !app.isPackaged && Boolean(process.env.ELECTRON_RENDERER_URL);
@@ -48,6 +52,8 @@ function contentSecurityPolicy(): string {
     `font-src 'self' data:`,
     `worker-src 'self' blob:`,
     `connect-src 'self'${dev}`,
+    // Live previews of project files, always in a sandboxed frame.
+    `frame-src ${PREVIEW_SCHEME}:`,
     `object-src 'none'`,
     `base-uri 'none'`,
     `form-action 'none'`,
@@ -119,7 +125,10 @@ app.on('second-instance', () => {
 });
 
 void app.whenReady().then(() => {
+  previews.init();
   session.defaultSession.webRequest.onHeadersReceived((details, cb) => {
+    // Preview pages carry their own policy (see preview-policy.ts).
+    if (details.url.startsWith(`${PREVIEW_SCHEME}:`)) return cb({});
     cb({
       responseHeaders: {
         ...details.responseHeaders,
@@ -131,7 +140,7 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) =>
     cb(permission === 'clipboard-sanitized-write'),
   );
-  registerIpc({ engine, terminals, updater, window: () => mainWindow });
+  registerIpc({ engine, terminals, updater, previews, window: () => mainWindow });
   buildMenu();
   createWindow();
   logger.info(`Nexcode ${app.getVersion()} started (${process.platform} ${process.arch})`);

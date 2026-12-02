@@ -44,6 +44,7 @@ import { logger, recentLog } from './logger.js';
 import { dataDir, homeDir, logsDir } from './paths.js';
 import { addProject, listProjects, removeProject } from './projects.js';
 import type { Terminals } from './terminal.js';
+import type { Previews } from './preview.js';
 import type { Updater } from './updater.js';
 
 type Handler<A extends unknown[], R> = (...args: A) => Promise<R> | R;
@@ -87,9 +88,10 @@ export function registerIpc(deps: {
   engine: Engine;
   terminals: Terminals;
   updater: Updater;
+  previews: Previews;
   window: () => BrowserWindow | undefined;
 }): void {
-  const { engine, terminals, updater } = deps;
+  const { engine, terminals, updater, previews } = deps;
 
   const info = (): AppInfo => ({
     version: app.getVersion(),
@@ -353,6 +355,28 @@ export function registerIpc(deps: {
   handle('files:changed', z.tuple([id]), (sid) => engine.changedFiles(sid));
   handle('files:revert', z.tuple([id, z.string().min(1)]), (sid, p) => engine.revertFile(sid, p));
   handle('files:accept', z.tuple([id, z.string().min(1)]), (sid, p) => engine.acceptFile(sid, p));
+
+  // ---- previews of files a turn produced (confined to the project folder) ----
+  const filePath = z.tuple([z.string().min(1), z.string().min(1).max(4_000)]);
+  const paths = z.array(z.string().min(1).max(4_000)).max(500);
+  handle(
+    'preview:files',
+    z.tuple([
+      z.string().min(1),
+      z.object({
+        written: paths,
+        mentioned: paths,
+        since: z.number(),
+        until: z.number().optional(),
+      }),
+    ]),
+    (cwd, input) => previews.files(cwd, input),
+  );
+  handle('preview:thumbnail', filePath, (cwd, p) => previews.thumbnail(cwd, p));
+  handle('preview:image', filePath, (cwd, p) => previews.image(cwd, p));
+  handle('preview:url', filePath, (cwd, p) => previews.url(cwd, p));
+  handle('preview:open', filePath, (cwd, p) => previews.open(cwd, p));
+  handle('preview:reveal', filePath, (cwd, p) => previews.reveal(cwd, p));
 
   // ---- custom slash commands ----
   handle('commands:list', z.tuple([z.string().min(1)]), (cwd) =>
