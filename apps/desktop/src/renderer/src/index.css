@@ -265,3 +265,8 @@ body {
   color: var(--hl-del-fg);
   background-color: var(--hl-del-bg);
 }
+
+/* Behind images, so transparent ones are visible in both themes. */
+.preview-checker {
+  background: repeating-conic-gradient(var(--bg-muted) 0% 25%, var(--bg) 0% 50%) 0 0 / 20px 20px;
+}

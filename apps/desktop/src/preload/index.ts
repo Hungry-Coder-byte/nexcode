@@ -80,6 +80,14 @@ const api: NexcodeApi = {
     revert: invoke('files:revert'),
     accept: invoke('files:accept'),
   },
+  preview: {
+    files: invoke('preview:files'),
+    thumbnail: invoke('preview:thumbnail'),
+    image: invoke('preview:image'),
+    url: invoke('preview:url'),
+    open: invoke('preview:open'),
+    reveal: invoke('preview:reveal'),
+  },
   commands: {
     list: invoke('commands:list'),
   },

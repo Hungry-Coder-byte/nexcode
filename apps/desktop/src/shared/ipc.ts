@@ -23,6 +23,7 @@ import type {
   Usage,
   CustomCommand,
 } from '@nexcode/shared';
+import type { PreviewKind } from './preview.js';
 
 export interface AppInfo {
   version: string;
@@ -72,6 +73,15 @@ export interface GitState {
   changed: string[];
   /** Branch name proposed for this session's work. */
   suggestedBranch: string;
+}
+
+/** A file a turn produced, shown as a card in the chat. */
+export interface PreviewFile {
+  /** Relative to the project, with forward slashes. */
+  path: string;
+  kind: PreviewKind;
+  size: number;
+  mtimeMs: number;
 }
 
 export interface ChangedFile {
@@ -182,6 +192,20 @@ export interface NexcodeApi {
     changed(sessionId: string): Promise<ChangedFile[]>;
     revert(sessionId: string, absPath: string): Promise<void>;
     accept(sessionId: string, absPath: string): Promise<void>;
+  };
+  preview: {
+    /** Which of these files exist (and, if only mentioned, changed during the turn). */
+    files(
+      cwd: string,
+      input: { written: string[]; mentioned: string[]; since: number; until?: number | undefined },
+    ): Promise<PreviewFile[]>;
+    /** Small picture as a data URL; undefined when there is none. */
+    thumbnail(cwd: string, path: string): Promise<string | undefined>;
+    image(cwd: string, path: string): Promise<string>;
+    /** Address of a live HTML page, for a sandboxed frame. */
+    url(cwd: string, path: string): Promise<string>;
+    open(cwd: string, path: string): Promise<void>;
+    reveal(cwd: string, path: string): Promise<void>;
   };
   commands: {
     /** Custom slash commands (.nexcode/commands/*.md) for a project, plus global ones. */
