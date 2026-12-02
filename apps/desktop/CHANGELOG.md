@@ -1,5 +1,11 @@
 # @nexcode/desktop
 
+## 0.3.0
+
+### Minor Changes
+
+- 2c58ade: Preview the web pages, images and documents a response produced, right in the chat.
+
 ## 0.2.0
 
 ### Minor Changes
